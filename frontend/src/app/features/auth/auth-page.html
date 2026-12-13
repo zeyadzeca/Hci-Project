@@ -1,0 +1,59 @@
+<main class="auth-shell">
+  <aside class="auth-brand">
+    <div class="brand-logo"><span class="logo-mark">↗</span><b>FINORA</b></div>
+    <div class="brand-copy">
+      <small>SMARTER MONEY MANAGEMENT</small>
+      <h1>Make every pound<br>work for <em>you.</em></h1>
+      <p>Track spending, build better habits, and reach your financial goals with clarity.</p>
+      <blockquote>
+        “FINORA helps turn confusing numbers into a plan you can actually follow.”
+        <small>— Your personal finance companion</small>
+      </blockquote>
+    </div>
+    <footer>© 2026 FINORA · Your data stays private</footer>
+  </aside>
+  <section class="auth-main">
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+      <small class="eyebrow">{{ mode === 'register' ? 'GET STARTED' : mode === 'forgot' ? 'ACCOUNT RECOVERY' : 'WELCOME BACK' }}</small>
+      <h2>{{ mode === 'register' ? 'Create your FINORA account' : mode === 'forgot' ? 'Reset your password' : 'Sign in to FINORA' }}</h2>
+      <p class="muted">
+        {{ mode === 'register' ? 'Start building better money habits today.' : mode === 'forgot' ? 'Enter the email on your account. Reset email is sent only when SMTP is configured.' : 'Enter your details to continue to your dashboard.' }}
+      </p>
+      @if (mode === 'register') {
+        <label>Full name<input formControlName="fullName" placeholder="Your full name" /></label>
+      }
+      <label>Email address<input formControlName="email" type="email" placeholder="name@example.com" /></label>
+      @if (form.controls.email.touched && form.controls.email.invalid) { <p class="field-error">Enter a valid email.</p> }
+      @if (mode !== 'forgot') {
+        <label>Password
+          <div class="password-wrap">
+            <input formControlName="password" [type]="showPassword ? 'text' : 'password'" placeholder="At least 8 characters" />
+            <button type="button" (click)="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+          </div>
+        </label>
+      }
+      @if (mode === 'register') {
+        <label>Confirm password
+          <div class="password-wrap">
+            <input formControlName="confirmPassword" [type]="showConfirm ? 'text' : 'password'" placeholder="Repeat password" />
+            <button type="button" (click)="showConfirm = !showConfirm">{{ showConfirm ? 'Hide' : 'Show' }}</button>
+          </div>
+        </label>
+      }
+      @if (mode === 'login') {
+        <label class="check-row"><input type="checkbox" formControlName="remember" /> Remember me on this device</label>
+      }
+      @if (error) { <p class="error-text">{{ error }}</p> }
+      @if (info) { <p class="success-text">{{ info }}</p> }
+      <button class="primary-btn full" type="submit" [disabled]="loading">{{ loading ? 'Please wait…' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset instructions' : 'Sign in' }}</button>
+      <div class="auth-switch">
+        @if (mode === 'login') {
+          <a routerLink="/forgot-password">Forgot password?</a>
+          · New to FINORA? <a routerLink="/register">Create an account</a>
+        } @else {
+          Already have an account? <a routerLink="/login">Sign in</a>
+        }
+      </div>
+    </form>
+  </section>
+</main>
