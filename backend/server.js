@@ -1,23 +1,58 @@
-const express = require('express');
-const cors = require('cors');
-const { connectDB } = require('./config/db');
+const express = require("express");
+const cors = require("cors");
+const { connectDB, closeDB } = require("./config/db");
+const { securityHeaders } = require("./middleware/security");
+const { notFound, errorHandler } = require("./middleware/error");
+const routes = require("./routes");
+const recurring = require("./services/recurringService");
+
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET is required.");
+  process.exit(1);
+}
 
 const app = express();
-app.use(cors({ origin: 'http://localhost:4200' }), express.json());
+const origins = (process.env.CLIENT_ORIGIN || "http://localhost:4200").split(",").map((x) => x.trim());
+app.use(securityHeaders);
+app.use(cors({ origin: origins, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
 
-app.get('/api/health', async (req, res) => {
+app.get("/api/health", async (req, res, next) => {
   try {
-    const pool = await connectDB();
-    const result = await pool.request().query('SELECT DB_NAME() AS [database]');
-    res.json({ ok: true, ...result.recordset[0] });
+    const p = await connectDB();
+    await p.request().query("SELECT 1 AS databaseConnected");
+    res.json({ status: "ok", api: "connected", database: "connected", databaseType: "Microsoft SQL Server" });
   } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ ok: false });
+    next(err);
   }
 });
 
-const port = process.env.PORT || 5000;
+app.use("/api", routes);
+app.use(notFound);
+app.use(errorHandler);
 
-connectDB()
-  .then(() => app.listen(port, () => console.log(`API on :${port}`)))
-  .catch((err) => { console.error(err.message); process.exit(1); });
+const port = Number(process.env.PORT || 5000);
+let server;
+let jobTimer;
+
+(async () => {
+  try {
+    await connectDB();
+    server = app.listen(port, () => console.log(`FINORA API listening on http://localhost:${port}`));
+    jobTimer = recurring.start(Number(process.env.RECURRING_INTERVAL_MS || 60000));
+  } catch (e) {
+    console.error("API startup failed:", e.message);
+    process.exitCode = 1;
+  }
+})();
+
+async function shutdown() {
+  if (jobTimer) clearInterval(jobTimer);
+  if (server) server.close();
+  await closeDB();
+  process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+module.exports = app;
