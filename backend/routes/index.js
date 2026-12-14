@@ -88,4 +88,6 @@ router.patch("/notifications/read-all", auth, asyncRoute(async (req, res) => { a
 router.patch("/notifications/:id/read", auth, asyncRoute(async (req, res) => { await notifications.markRead(userId(req), req.params.id); res.json({ message: "Marked as read." }); }));
 router.delete("/notifications/:id", auth, asyncRoute(async (req, res) => { await notifications.remove(userId(req), req.params.id); res.status(204).end(); }));
 
+router.use(require("./expenseRoutes"));
+
 module.exports = router;
