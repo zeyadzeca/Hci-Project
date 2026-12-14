@@ -10,6 +10,7 @@ import { ReportsPage } from './features/reports/reports-page';
 import { SettingsPage } from './features/settings/settings-page';
 import { NotificationsPage } from './features/notifications/notifications-page';
 import { RecurringPage } from './features/recurring/recurring-page';
+import { ExpensesPage } from './features/expenses/expenses-page';
 
 export const routes: Routes = [
   { path: 'login', component: AuthPage, canActivate: [guestGuard], data: { mode: 'login' } },
@@ -23,7 +24,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', component: DashboardPage },
       { path: 'budgets', component: BudgetsPage },
-      { path: 'expenses', component: RecordsPage, data: { kind: 'expenses' } },
+      { path: 'expenses', component: ExpensesPage },
       { path: 'income', component: RecordsPage, data: { kind: 'income' } },
       { path: 'goals', component: GoalsPage },
       { path: 'recurring', component: RecurringPage },
