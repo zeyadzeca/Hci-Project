@@ -1,23 +1,32 @@
-import { Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, effect, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Chart, DoughnutController, ArcElement, LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip, Legend } from 'chart.js';
 import { ApiService } from '../../core/api.service';
+import { PeriodService } from '../../core/period.service';
 import { Budget, DashboardSummary, Goal } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
+import { YearSelect } from '../../shared/year-select';
 import { forkJoin } from 'rxjs';
 
 Chart.register(DoughnutController, ArcElement, LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip, Legend);
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+interface TrendRow { label: string; year: number | null; month: number | null; day: number | null; income: number; expenses: number }
+
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [EgpPipe, DatePipe, FormsModule, RouterLink],
+  imports: [EgpPipe, DatePipe, FormsModule, RouterLink, YearSelect],
   templateUrl: './dashboard-page.html',
 })
 export class DashboardPage implements OnDestroy {
   private api = inject(ApiService);
+  periodService = inject(PeriodService);
+  readonly period = this.periodService.period;
+  readonly monthNames = MONTH_NAMES;
   private trendCanvas?: ElementRef<HTMLCanvasElement>;
   private spendCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('trendCanvas') set trendCanvasRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
@@ -28,8 +37,6 @@ export class DashboardPage implements OnDestroy {
     this.spendCanvas = ref;
     if (ref && this.pendingSpend) this.drawSpend(this.pendingSpend);
   }
-  month = new Date().getMonth() + 1;
-  year = new Date().getFullYear();
   loading = true;
   error = '';
   summary: DashboardSummary | null = null;
@@ -38,31 +45,54 @@ export class DashboardPage implements OnDestroy {
   goals: Goal[] = [];
   private trend?: Chart;
   private spend?: Chart;
-  private pendingTrend?: { month: number; year: number; income: number; expenses: number }[];
+  private pendingTrend?: TrendRow[];
   private pendingSpend?: { category: string; amount: number }[];
 
   constructor() {
-    this.load();
+    effect(() => {
+      this.period();
+      this.load();
+    });
+  }
+
+  onMonth(value: number | '') {
+    this.periodService.set(value === '' ? null : Number(value), this.periodService.year);
+  }
+
+  onYear(value: number | null) {
+    this.periodService.set(this.periodService.month, value);
   }
 
   load() {
     this.loading = true;
     this.error = '';
-    this.api.summary(this.month, this.year).subscribe({
-      next: (s) => {
-        this.summary = s;
+    const q = this.periodService.params();
+    forkJoin({
+      summary: this.api.summary(q),
+      trends: this.api.trends(q),
+      spending: this.api.spending(q),
+      recent: this.api.recent(q),
+      budgets: this.api.budgets(q),
+      goals: this.api.goals(),
+    }).subscribe({
+      next: (r) => {
+        this.summary = r.summary;
+        this.recent = r.recent;
+        this.budgets = r.budgets;
+        this.goals = r.goals.filter((x) => x.status !== 'COMPLETED');
+        this.pendingTrend = r.trends;
+        this.pendingSpend = r.spending;
         this.loading = false;
+        queueMicrotask(() => {
+          this.drawTrend(r.trends);
+          this.drawSpend(r.spending);
+        });
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load dashboard.';
         this.loading = false;
       },
     });
-    this.api.trends(this.month, this.year).subscribe({ next: (rows) => this.drawTrend(rows), error: () => undefined });
-    this.api.spending(this.month, this.year).subscribe({ next: (rows) => this.drawSpend(rows), error: () => undefined });
-    this.api.recent().subscribe({ next: (r) => (this.recent = r), error: () => undefined });
-    this.api.budgets(this.month, this.year).subscribe({ next: (b) => (this.budgets = b), error: () => undefined });
-    this.api.goals().subscribe({ next: (g) => (this.goals = g.filter((x) => x.status !== 'COMPLETED')), error: () => undefined });
   }
 
   pct(spent: number, limit: number) {
@@ -74,8 +104,8 @@ export class DashboardPage implements OnDestroy {
     if (this.pendingSpend) this.drawSpend(this.pendingSpend);
   }
 
-  private drawTrend(rows: { month: number; year: number; income: number; expenses: number }[]) {
-    const labels = rows.map((r) => `${r.month}/${r.year}`);
+  private drawTrend(rows: TrendRow[]) {
+    const labels = rows.map((r) => r.label);
     this.trend?.destroy();
     if (!this.trendCanvas) {
       this.pendingTrend = rows;

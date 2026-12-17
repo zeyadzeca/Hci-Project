@@ -5,13 +5,17 @@
       <p>Track and adjust your monthly spending limits.</p>
     </div>
     <div class="table-tools">
-      <select [(ngModel)]="month" (change)="load()">@for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) { <option
-          [ngValue]="m">{{ m }}</option> }</select>
-      <input type="number" [(ngModel)]="year" (change)="load()" />
+      <select [ngModel]="period().month ?? ''" (ngModelChange)="onMonth($event)" aria-label="Month">
+        <option value="">Any month</option>
+        @for (m of monthNames; track $index) { <option [ngValue]="$index + 1">{{ m }}</option> }
+      </select>
+      <app-year-select [value]="period().year" (valueChange)="onYear($event)" ariaLabel="Year" />
+      <button class="outline-btn" type="button" (click)="periodService.reset()">All time</button>
       <button class="primary-btn" (click)="open()">＋ Add budget</button>
     </div>
   </div>
-  @if (error) { <div class="alert-error">{{ error }} <button (click)="error=''">×</button></div> }
+  <p class="period-note">Reporting period: <b>{{ periodService.label() }}</b></p>
+  @if (error) { <div class="alert-error">{{ error }} <button type="button" (click)="load()">Retry</button> <button type="button" (click)="error=''">×</button></div> }
   <div class="stats-grid three">
     <article class="stat-card featured"><small>Total monthly budget</small><strong>{{ totalBudget | egp }}</strong>
     </article>
@@ -40,24 +44,14 @@
   </div>
 </div>
 @if (modal) {
-<div class="modal-backdrop" (click)="modal=false">
-  <section class="modal-card" (click)="$event.stopPropagation()">
-    <div class="panel-head">
-      <div>
-        <h3>{{ editing ? 'Edit' : 'Add' }} budget</h3>
-        <p>One category per month.</p>
-      </div><button class="close-btn" (click)="modal=false">×</button>
-    </div>
-    @if (error) {
-    <div class="alert-error">{{ error }}</div>
-    }
-    <form [formGroup]="form">
-      <label>Category<select formControlName="category">@for (c of categories; track c.id) { <option [value]="c.name">{{
-            c.name }}</option> }</select></label>
-      <label>Monthly limit (EGP)<input type="number" min="0.01" formControlName="limit" /></label>
-    </form>
-    <div class="modal-actions"><button class="outline-btn" (click)="modal=false; error=''">Cancel</button><button
-        class="primary-btn" (click)="save()" [disabled]="busy">{{ busy ? 'Saving…' : 'Save' }}</button></div>
-  </section>
-</div>
+  <div class="modal-backdrop" (click)="modal=false">
+    <section class="modal-card" (click)="$event.stopPropagation()">
+      <div class="panel-head"><div><h3>{{ editing ? 'Edit' : 'Add' }} budget</h3><p>One category per month · {{ editing ? 'existing period' : (monthNames[createPeriod.month - 1] + ' ' + createPeriod.year) }}</p></div><button class="close-btn" (click)="modal=false">×</button></div>
+      <form [formGroup]="form">
+        <label>Category<select formControlName="category">@for (c of categories; track c.id) { <option [value]="c.name">{{ c.name }}</option> }</select></label>
+        <label>Monthly limit (EGP)<input type="number" min="0.01" formControlName="limit" /></label>
+      </form>
+      <div class="modal-actions"><button class="outline-btn" (click)="modal=false">Cancel</button><button class="primary-btn" (click)="save()" [disabled]="busy">{{ busy ? 'Saving…' : 'Save' }}</button></div>
+    </section>
+  </div>
 }

@@ -21,9 +21,17 @@ export class NotificationsPage {
   }
 
   load() {
+    this.loading = true;
+    this.error = '';
     this.api.notifications().subscribe({
-      next: (r) => (this.items = r.items),
-      error: (e) => (this.error = e.error?.message || 'Could not load notifications.'),
+      next: (r) => {
+        this.items = r.items;
+        this.loading = false;
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not load notifications.';
+        this.loading = false;
+      },
     });
   }
 

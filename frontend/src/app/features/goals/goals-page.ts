@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
+import { PeriodService } from '../../core/period.service';
 import { Goal } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
 
@@ -14,6 +15,7 @@ import { EgpPipe } from '../../shared/money.pipe';
 export class GoalsPage {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
+  periodService = inject(PeriodService);
   goals: Goal[] = [];
   history: any[] = [];
   error = '';
@@ -42,7 +44,16 @@ export class GoalsPage {
   }
 
   load() {
-    this.api.goals().subscribe({ next: (g) => (this.goals = g), error: (e) => (this.error = e.error?.message || 'Could not load goals.') });
+    this.api.goals().subscribe({
+      next: (g) => {
+        this.goals = g;
+        this.loading = false;
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not load goals.';
+        this.loading = false;
+      },
+    });
   }
 
   get totalSaved() {
@@ -91,7 +102,7 @@ export class GoalsPage {
 
   openContribute(g: Goal) {
     this.active = g;
-    this.contrib.reset({ amount: 0, date: new Date().toISOString().slice(0, 10), note: '' });
+    this.contrib.reset({ amount: 0, date: this.periodService.defaultDate(), note: '' });
     this.contributeOpen = true;
   }
 
@@ -113,7 +124,7 @@ export class GoalsPage {
 
   showHistory(g: Goal) {
     this.active = g;
-    this.api.contributions(g.id).subscribe({
+    this.api.contributions(g.id, this.periodService.params()).subscribe({
       next: (rows) => {
         this.history = rows;
         this.historyOpen = true;

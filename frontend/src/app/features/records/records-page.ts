@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { PeriodService } from '../../core/period.service';
 import { Category, RecordItem } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
 
@@ -16,7 +17,9 @@ export class RecordsPage {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  periodService = inject(PeriodService);
   kind: 'expenses' | 'income' = 'expenses';
+  private kindReady = false;
   items: RecordItem[] = [];
   categories: Category[] = [];
   total = 0;
@@ -29,6 +32,7 @@ export class RecordsPage {
   modal = false;
   editing: RecordItem | null = null;
   busy = false;
+  private lastKey = '';
   filters = this.fb.nonNullable.group({ search: ['', Validators.maxLength(150)], category: [''], from: [''], to: [''], sort: ['date'], direction: ['DESC'] });
   form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(150)]],
@@ -44,9 +48,14 @@ export class RecordsPage {
   constructor() {
     this.route.data.subscribe((d) => {
       this.kind = d['kind'];
+      this.kindReady = true;
       this.page = 1;
       this.api.categories().subscribe({ next: (c) => (this.categories = c.filter((x) => x.type === (this.kind === 'income' ? 'INCOME' : 'EXPENSE'))) });
       this.load();
+    });
+    effect(() => {
+      this.periodService.period();
+      if (this.kindReady) this.load();
     });
   }
 
@@ -54,11 +63,32 @@ export class RecordsPage {
     return this.kind === 'income' ? 'Income' : 'Expenses';
   }
 
+  // A local from/to range overrides the global reporting period for this page.
+  get customRange() {
+    const f = this.filters.getRawValue();
+    return !!(f.from || f.to);
+  }
+
+  useGlobalPeriod() {
+    this.filters.patchValue({ from: '', to: '' });
+    this.page = 1;
+    this.load();
+  }
+
+  private query() {
+    const f = this.filters.getRawValue();
+    const period = this.customRange ? {} : this.periodService.params();
+    return { ...f, ...period, page: this.page, pageSize: this.pageSize };
+  }
+
   load() {
+    const q = this.query();
+    const key = JSON.stringify({ kind: this.kind, ...q });
+    if (key === this.lastKey) return;
+    this.lastKey = key;
     this.loading = true;
     this.error = '';
-    const q = this.filters.getRawValue();
-    this.api.listRecords(this.kind, { ...q, page: this.page, pageSize: this.pageSize }).subscribe({
+    this.api.listRecords(this.kind, q).subscribe({
       next: (r) => {
         this.items = r.items;
         this.total = r.total;
@@ -78,7 +108,7 @@ export class RecordsPage {
       name: item?.name || '',
       category: item?.category || this.categories[0]?.name || '',
       amount: item?.amount || 0,
-      date: item?.date ? String(item.date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      date: item?.date ? String(item.date).slice(0, 10) : this.periodService.defaultDate(),
       note: item?.note || '',
       recurring: false,
       frequency: 'MONTHLY',
@@ -104,6 +134,7 @@ export class RecordsPage {
         this.busy = false;
         this.modal = false;
         this.toast = 'Saved';
+        this.lastKey = '';
         this.load();
       },
       error: (e) => {
@@ -115,6 +146,12 @@ export class RecordsPage {
 
   remove(id: number) {
     if (!confirm('Delete this item? This action cannot be undone.')) return;
-    this.api.deleteRecord(this.kind, id).subscribe({ next: () => this.load(), error: (e) => (this.error = e.error?.message || 'Delete failed.') });
+    this.api.deleteRecord(this.kind, id).subscribe({
+      next: () => {
+        this.lastKey = '';
+        this.load();
+      },
+      error: (e) => (this.error = e.error?.message || 'Delete failed.'),
+    });
   }
 }

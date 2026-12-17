@@ -33,6 +33,11 @@ export class AuthPage {
     remember: [true],
   });
 
+  get passwordsMismatch() {
+    const v = this.form.getRawValue();
+    return this.mode === 'register' && !!v.confirmPassword && v.password !== v.confirmPassword;
+  }
+
   submit() {
     this.error = '';
     this.info = '';

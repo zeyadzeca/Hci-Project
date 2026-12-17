@@ -27,7 +27,7 @@
         <p>Smarter money management in EGP</p>
       </div>
       <div class="top-actions">
-        <span class="date-chip">{{ today | date: 'd MMMM y' }}</span>
+        <span class="date-chip">{{ periodService.label() }}</span>
         <button class="avatar" routerLink="/settings">{{ (auth.user?.name || 'F').slice(0, 1).toUpperCase() }}</button>
         <span class="profile-name">{{ auth.user?.name || 'Personal account' }}<small>Personal</small></span>
       </div>

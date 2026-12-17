@@ -26,19 +26,30 @@ a { color: inherit; text-decoration: none; }
 
 @import './app/app.scss';
 
-.password-wrap { position: relative; }
-.password-wrap input { width: 100%; padding-right: 72px; }
-.password-wrap button { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: #3155b8; font-size: 11px; font-weight: 700; }
+.password-wrap { position: relative; display: block; }
+.password-wrap input { width: 100%; padding-right: 46px; }
+.password-wrap button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: #8a93a3; cursor: pointer; }
+.password-wrap button:hover, .password-wrap button:focus-visible { color: #3155b8; background: #eef2fc; outline: none; }
+.password-wrap button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .field-error { color: #b42335; font-size: 11px; margin-top: 4px; }
 .chart-box { position: relative; height: 230px; }
 .pager { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; align-items: center; font-size: 12px; }
 .table-tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .table-tools input, .table-tools select { border: 1px solid #e7eaf1; border-radius: 9px; padding: 11px 13px; outline: none; }
+.period-tools select { min-width: 150px; }
+.period-note { margin: -6px 0 14px; font-size: 11px; color: #8991a3; }
+.period-note b { color: #3155b8; }
+.period-note .text-btn { font-size: 11px; padding: 0; }
+.btn-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #ffffff66; border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 7px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .warn { color: #b54708; }
 .success-text { color: #249c7a; font-size: 12px; }
 .sidebar nav a { border: 0; background: transparent; color: #dce6ff; text-align: left; padding: 13px 14px; border-radius: 11px; font-weight: 600; display: flex; align-items: center; gap: 13px; position: relative; }
 .sidebar nav a.active, .sidebar nav a:hover { background: #fff; color: #2347a8; box-shadow: 0 7px 18px #102d7b30; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #596274; margin: 8px 0 0; }
-.check-row input { width: auto; }
+.check-row input { width: auto; height: auto; padding: 0; accent-color: #2850b9; flex: none; }
+.auth-form .check-row, .modal-card .check-row, .settings-card .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 500; }
+.auth-form .check-row input { height: auto; width: auto; padding: 0; }
+input[type='password']::-ms-reveal, input[type='password']::-ms-clear { display: none; }
 .contrib-list { display: grid; gap: 8px; font-size: 12px; }
 .auth-form .ng-invalid.ng-touched { border-color: #e11d48; }

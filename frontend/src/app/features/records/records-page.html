@@ -6,7 +6,10 @@
     </div>
     <button class="primary-btn" (click)="open()">＋ Add {{ title.toLowerCase().slice(0, -1) }}</button>
   </div>
-  @if (error) { <div class="alert-error">{{ error }} <button (click)="error=''">×</button></div> }
+  <p class="period-note">Reporting period: <b>{{ periodService.label() }}</b>
+    @if (customRange) { <span class="warn">· custom date range overrides the global period</span> <button type="button" class="text-btn" (click)="useGlobalPeriod()">Use global period</button> }
+  </p>
+  @if (error) { <div class="alert-error">{{ error }} <button type="button" (click)="load()">Retry</button> <button type="button" (click)="error=''">×</button></div> }
   <form class="table-tools" [formGroup]="filters" (submit)="$event.preventDefault(); page=1; load()">
     <input formControlName="search" placeholder="Search by name or category…" />
     <select formControlName="category">

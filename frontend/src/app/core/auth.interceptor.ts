@@ -10,7 +10,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(authed).pipe(
     catchError((err: HttpErrorResponse) => {
       if (err.status === 401 && !req.url.includes('/auth/login') && !req.url.includes('/auth/register')) {
-        auth.logout();
+        auth.expire();
       }
       return throwError(() => err);
     })
