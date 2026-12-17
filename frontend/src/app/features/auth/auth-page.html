@@ -41,7 +41,7 @@
             </button>
           </span>
         </label>
-        @if (form.controls.password.touched && form.controls.password.invalid) { <p class="field-error">Password must be at least 8 characters.</p> }
+        @if (form.controls.password.touched && form.controls.password.invalid) { <p class="field-error">Password must be between 8 and 128 characters.</p> }
       }
       @if (mode === 'register') {
         <label for="auth-confirm">Confirm password
@@ -57,9 +57,6 @@
           </span>
         </label>
         @if (passwordsMismatch) { <p class="field-error">Passwords do not match.</p> }
-      }
-      @if (mode === 'login') {
-        <label class="check-row"><input type="checkbox" formControlName="remember" /> Remember me on this device</label>
       }
       @if (error) { <p class="error-text" role="alert">{{ error }}</p> }
       @if (info) { <p class="success-text" role="status">{{ info }}</p> }
