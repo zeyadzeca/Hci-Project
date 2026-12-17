@@ -1,7 +1,7 @@
 <div class="page-content">
   <div class="page-actions">
     <div><h3>Recurring transactions</h3><p>Persistent automatic income and expense schedules.</p></div>
-    <a class="primary-btn" routerLink="/expenses">Add from expenses</a>
+    <div class="row-actions"><a class="primary-btn" routerLink="/income">Add income</a><a class="primary-btn" routerLink="/expenses">Add expense</a></div>
   </div>
   <p class="period-note">Showing schedules with next occurrence in <b>{{ periodService.label() }}</b></p>
   @if (error) { <div class="alert-error page-error">{{ error }} <button type="button" (click)="load()">Retry</button></div> }

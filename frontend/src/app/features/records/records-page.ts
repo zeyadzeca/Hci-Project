@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -15,6 +15,7 @@ import { EgpPipe } from '../../shared/money.pipe';
 })
 export class RecordsPage {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   periodService = inject(PeriodService);
@@ -94,10 +95,12 @@ export class RecordsPage {
         this.total = r.total;
         this.sum = Number(r.sum);
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load records.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
