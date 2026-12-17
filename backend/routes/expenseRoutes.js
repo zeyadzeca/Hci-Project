@@ -2,7 +2,7 @@ const express = require("express");
 const auth = require("../middleware/auth");
 const { asyncRoute, userId } = require("../utils/helpers");
 const categories = require("../services/expenseCategoryService");
-const schedules = require("../services/expenseRecurringService");
+
 
 const router = express.Router();
 
@@ -11,6 +11,6 @@ router.post("/expense-categories", auth, asyncRoute(async (req, res) => res.stat
 router.put("/expense-categories/:id", auth, asyncRoute(async (req, res) => res.json(await categories.update(userId(req), req.params.id, req.body || {}))));
 router.delete("/expense-categories/:id", auth, asyncRoute(async (req, res) => res.json(await categories.remove(userId(req), req.params.id))));
 
-router.put("/recurring/expenses/:id", auth, asyncRoute(async (req, res) => res.json(await schedules.update(userId(req), req.params.id, req.body || {}))));
+
 
 module.exports = router;
