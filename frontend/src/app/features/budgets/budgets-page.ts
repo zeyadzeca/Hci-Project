@@ -9,6 +9,8 @@ import { YearSelect } from '../../shared/year-select';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+const BUDGET_PERIOD_KEY = 'finora_budget_period';
+
 @Component({
   selector: 'app-budgets-page',
   standalone: true,
@@ -29,6 +31,7 @@ export class BudgetsPage {
   modal = false;
   editing: Budget | null = null;
   busy = false;
+
   form = this.fb.nonNullable.group({
     category: ['', Validators.required],
     limit: [0, [Validators.required, Validators.min(0.01)]],
@@ -59,6 +62,43 @@ export class BudgetsPage {
     };
   }
 
+  private getSavedPeriod(): { month: number; year: number } {
+    const current = {
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+    };
+
+    try {
+      const saved = localStorage.getItem(BUDGET_PERIOD_KEY);
+
+      if (saved) {
+        const period = JSON.parse(saved);
+
+        if (
+          Number.isInteger(period.month) &&
+          period.month >= 1 &&
+          period.month <= 12 &&
+          Number.isInteger(period.year) &&
+          period.year >= 2000 &&
+          period.year <= 2100
+        ) {
+          return period;
+        }
+      }
+    } catch {
+      // Use current month if saved data is invalid.
+    }
+
+    return current;
+  }
+
+  private savePeriod() {
+    localStorage.setItem(
+      BUDGET_PERIOD_KEY,
+      JSON.stringify({ month: this.month, year: this.year })
+    );
+  }
+
   load() {
     this.loading = true;
     this.api.budgets(this.periodService.params()).subscribe({
@@ -76,16 +116,27 @@ export class BudgetsPage {
   get totalBudget() {
     return this.budgets.reduce((s, x) => s + Number(x.limit), 0);
   }
+
   get totalSpent() {
     return this.budgets.reduce((s, x) => s + Number(x.spent), 0);
   }
-  pct(b: Budget) {
-    return b.limit ? Math.min(100, (Number(b.spent) / Number(b.limit)) * 100) : 0;
-  }
+
+pct(b: Budget) {
+  return b.limit ? (Number(b.spent) / Number(b.limit)) * 100 : 0;
+}
+
+progressWidth(b: Budget) {
+  return Math.min(100, this.pct(b));
+}
 
   open(b?: Budget) {
     this.editing = b || null;
-    this.form.reset({ category: b?.category || this.categories[0]?.name || '', limit: b?.limit || 0 });
+    this.error = '';
+    this.form.reset({
+      category: b?.category || this.categories[0]?.name || '',
+      limit: b?.limit || 0,
+    });
+
     this.modal = true;
   }
 
@@ -94,23 +145,34 @@ export class BudgetsPage {
       this.form.markAllAsTouched();
       return;
     }
+
     this.busy = true;
+    this.error = '';
     const v = this.form.getRawValue();
     this.api.saveBudget({ ...v, ...this.createPeriod }, this.editing?.id).subscribe({
       next: () => {
         this.busy = false;
         this.modal = false;
         this.load();
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.busy = false;
         this.error = e.error?.message || 'Could not save budget.';
+        this.cdr.markForCheck();
       },
     });
   }
 
   remove(id: number) {
     if (!confirm('Delete this budget?')) return;
-    this.api.deleteRecord('budgets', id).subscribe({ next: () => this.load(), error: (e) => (this.error = e.error?.message || 'Delete failed.') });
+
+    this.api.deleteRecord('budgets', id).subscribe({
+      next: () => this.load(),
+      error: (e) => {
+        this.error = e.error?.message || 'Delete failed.';
+        this.cdr.markForCheck();
+      },
+    });
   }
 }

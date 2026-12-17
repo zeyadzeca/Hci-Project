@@ -18,4 +18,6 @@ router.use("/profile", resources.profile);
 router.use("/notifications", resources.notifications);
 router.use("/recurring", resources.recurring);
 
+router.use(require("./expenseRoutes"));
+
 module.exports = router;
