@@ -21,9 +21,11 @@ module.exports = {
   }),
   reports: guarded((r) => {
     r.get("/overview", report.overview);
+    r.get("/income-expenses", report.overview);
     r.get("/cash-flow", report.cashFlow);
     r.get("/categories", report.categories);
     r.get("/budget-performance", report.budgets);
+    r.get("/budget-variance", report.budgets);
     r.get("/savings", report.savings);
     r.get("/export.csv", report.csv);
     r.get("/export.html", report.html);
@@ -36,6 +38,10 @@ module.exports = {
   }),
   profile: guarded((r) => {
     r.put("/", setting.legacyProfile);
+  }),
+  users: guarded((r) => {
+    r.get("/profile", setting.profile);
+    r.put("/profile", setting.updateProfile);
   }),
   notifications: guarded((r) => {
     r.get("/", notification.list);

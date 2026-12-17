@@ -1,3 +1,4 @@
+
 import { Component, effect, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +8,20 @@ import { EgpPipe } from '../../shared/money.pipe';
 import { YearSelect } from '../../shared/year-select';
 import { forkJoin } from 'rxjs';
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 @Component({
   selector: 'app-reports-page',
@@ -20,6 +34,7 @@ export class ReportsPage {
   periodService = inject(PeriodService);
   readonly period = this.periodService.period;
   readonly monthNames = MONTH_NAMES;
+
   from = '';
   to = '';
   overview: any = null;
@@ -40,7 +55,10 @@ export class ReportsPage {
   }
 
   onMonth(value: number | '') {
-    this.periodService.set(value === '' ? null : Number(value), this.periodService.year);
+    this.periodService.set(
+      value === '' ? null : Number(value),
+      this.periodService.year
+    );
   }
 
   onYear(value: number | null) {
@@ -65,22 +83,35 @@ export class ReportsPage {
 
   // Custom from/to range overrides the global period for this report.
   private query() {
-    if (this.from && this.to) return { from: this.from, to: this.to };
+    if (this.from && this.to) {
+      return { from: this.from, to: this.to };
+    }
+
     return this.periodService.params();
   }
 
   load() {
-    if (Boolean(this.from) !== Boolean(this.to) || (this.from && this.to && this.from > this.to)) {
+    if (
+      Boolean(this.from) !== Boolean(this.to) ||
+      (this.from && this.to && this.from > this.to)
+    ) {
       this.error = 'Select a valid start and end date.';
       return;
     }
+
     const q = this.query();
     const key = JSON.stringify(q);
+
     if (key === this.lastKey) return;
+
     this.lastKey = key;
     this.loading = true;
     this.error = '';
-    const cashQ = this.customRange ? {} : { year: this.periodService.year ?? undefined };
+
+    const cashQ = this.customRange
+      ? { from: this.from, to: this.to }
+      : { year: this.periodService.year ?? undefined };
+
     forkJoin({
       overview: this.api.reportOverview(q),
       cash: this.api.cashFlow(cashQ),
@@ -105,7 +136,14 @@ export class ReportsPage {
 
   exportCsv() {
     this.api.exportReport('csv', this.query()).subscribe({
-      next: (blob) => this.download(blob, `finora-report-${this.overview?.label || 'export'}.csv`.replace(/[^\w.-]+/g, '-')),
+      next: (blob) =>
+        this.download(
+          blob,
+          `finora-report-${this.overview?.label || 'export'}.csv`.replace(
+            /[^\w.-]+/g,
+            '-'
+          )
+        ),
       error: (e) => (this.error = e.error?.message || 'Could not export CSV.'),
     });
   }
@@ -123,17 +161,20 @@ export class ReportsPage {
       next: (blob) => {
         blob.text().then((html) => {
           const w = window.open('', '_blank');
+
           if (!w) {
             this.error = 'Allow pop-ups to print the report.';
             return;
           }
+
           w.document.write(html);
           w.document.close();
           w.focus();
           w.print();
         });
       },
-      error: (e) => (this.error = e.error?.message || 'Could not export the report.'),
+      error: (e) =>
+        (this.error = e.error?.message || 'Could not export the report.'),
     });
   }
 }
