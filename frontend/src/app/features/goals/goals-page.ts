@@ -42,7 +42,18 @@ export class GoalsPage {
   }
 
   load() {
-    this.api.goals().subscribe({ next: (g) => (this.goals = g), error: (e) => (this.error = e.error?.message || 'Could not load goals.') });
+    this.loading = true;
+    this.error = '';
+    this.api.goals().subscribe({
+      next: (g) => {
+        this.goals = g;
+        this.loading = false;
+      },
+      error: (e) => {
+        this.loading = false;
+        this.error = e.error?.message || 'Could not load goals.';
+      },
+    });
   }
 
   get totalSaved() {
@@ -81,12 +92,30 @@ export class GoalsPage {
   }
 
   archive(g: Goal) {
-    this.api.saveGoal({ name: g.name, target: g.target, deadline: g.deadline, status: 'PAUSED' }, g.id).subscribe({ next: () => this.load() });
+    this.error = '';
+    this.api.saveGoal({ name: g.name, target: g.target, deadline: g.deadline, description: g.description, status: 'PAUSED' }, g.id).subscribe({
+      next: () => {
+        this.toast = 'Goal archived successfully.';
+        this.load();
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not archive goal.';
+      },
+    });
   }
 
   remove(id: number) {
     if (!confirm('Delete this goal and its contributions?')) return;
-    this.api.deleteRecord('goals', id).subscribe({ next: () => this.load() });
+    this.error = '';
+    this.api.deleteRecord('goals', id).subscribe({
+      next: () => {
+        this.toast = 'Goal deleted successfully.';
+        this.load();
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not delete goal.';
+      },
+    });
   }
 
   openContribute(g: Goal) {
@@ -113,10 +142,14 @@ export class GoalsPage {
 
   showHistory(g: Goal) {
     this.active = g;
+    this.error = '';
     this.api.contributions(g.id).subscribe({
       next: (rows) => {
         this.history = rows;
         this.historyOpen = true;
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not load contribution history.';
       },
     });
   }
