@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
@@ -19,6 +19,7 @@ const BUDGET_PERIOD_KEY = 'finora_budget_period';
 })
 export class BudgetsPage {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   periodService = inject(PeriodService);
   readonly period = this.periodService.period;
@@ -62,42 +63,9 @@ export class BudgetsPage {
     };
   }
 
-  private getSavedPeriod(): { month: number; year: number } {
-    const current = {
-      month: new Date().getMonth() + 1,
-      year: new Date().getFullYear(),
-    };
 
-    try {
-      const saved = localStorage.getItem(BUDGET_PERIOD_KEY);
 
-      if (saved) {
-        const period = JSON.parse(saved);
 
-        if (
-          Number.isInteger(period.month) &&
-          period.month >= 1 &&
-          period.month <= 12 &&
-          Number.isInteger(period.year) &&
-          period.year >= 2000 &&
-          period.year <= 2100
-        ) {
-          return period;
-        }
-      }
-    } catch {
-      // Use current month if saved data is invalid.
-    }
-
-    return current;
-  }
-
-  private savePeriod() {
-    localStorage.setItem(
-      BUDGET_PERIOD_KEY,
-      JSON.stringify({ month: this.month, year: this.year })
-    );
-  }
 
   load() {
     this.loading = true;

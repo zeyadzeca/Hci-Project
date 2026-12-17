@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { timeout } from 'rxjs';
 
 @Component({
   selector: 'app-auth-page',
@@ -12,6 +13,7 @@ import { AuthService } from '../../core/auth.service';
 export class AuthPage {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
+  private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   mode: 'login' | 'register' | 'forgot' = 'login';
@@ -28,9 +30,8 @@ export class AuthPage {
   form = this.fb.nonNullable.group({
     fullName: [''],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
     confirmPassword: [''],
-    remember: [true],
   });
 
   get passwordsMismatch() {
@@ -41,6 +42,7 @@ export class AuthPage {
   submit() {
     this.error = '';
     this.info = '';
+    this.cdr.markForCheck();
     const v = this.form.getRawValue();
     if (this.mode === 'forgot') {
       if (this.form.controls.email.invalid) {
@@ -48,14 +50,16 @@ export class AuthPage {
         return;
       }
       this.loading = true;
-      this.auth.forgot(v.email).subscribe({
+      this.auth.forgot(v.email).pipe(timeout(20000)).subscribe({
         next: (r) => {
           this.info = r.message;
           this.loading = false;
+          this.cdr.markForCheck();
         },
         error: (e) => {
-          this.error = e.error?.message || 'Unable to process the request.';
+          this.error = this.requestError(e, 'Unable to process the request.');
           this.loading = false;
+          this.cdr.markForCheck();
         },
       });
       return;
@@ -70,14 +74,16 @@ export class AuthPage {
         return;
       }
       this.loading = true;
-      this.auth.register({ fullName: v.fullName, email: v.email, password: v.password }).subscribe({
+      this.auth.register({ fullName: v.fullName, email: v.email, password: v.password }).pipe(timeout(20000)).subscribe({
         next: () => {
           this.loading = false;
+          this.cdr.markForCheck();
           void this.router.navigateByUrl('/dashboard');
         },
         error: (e) => {
-          this.error = e.error?.message || 'Unable to create the account.';
+          this.error = this.requestError(e, 'Unable to create the account.');
           this.loading = false;
+          this.cdr.markForCheck();
         },
       });
       return;
@@ -87,15 +93,24 @@ export class AuthPage {
       return;
     }
     this.loading = true;
-    this.auth.login({ email: v.email, password: v.password }, v.remember).subscribe({
+    this.auth.login({ email: v.email, password: v.password }).pipe(timeout(20000)).subscribe({
       next: () => {
         this.loading = false;
+        this.cdr.markForCheck();
         void this.router.navigateByUrl('/dashboard');
       },
       error: (e) => {
-        this.error = e.error?.message || 'Unable to sign in. Check the API and database connection.';
+        this.error = this.requestError(e, 'Unable to sign in. Check the API and database connection.');
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
+
+  private requestError(error: any, fallback: string): string {
+    if (error?.name === 'TimeoutError') return 'The server is taking too long to respond. Check that the backend and database are running, then try again.';
+    if (error?.status === 0) return 'Cannot reach the server. Make sure the backend is running.';
+    return error?.error?.message || fallback;
+  }
+
 }

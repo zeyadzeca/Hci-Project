@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, effect, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -24,6 +24,7 @@ interface TrendRow { label: string; year: number | null; month: number | null; d
 })
 export class DashboardPage implements OnDestroy {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   periodService = inject(PeriodService);
   readonly period = this.periodService.period;
   readonly monthNames = MONTH_NAMES;
@@ -66,12 +67,14 @@ export class DashboardPage implements OnDestroy {
   load() {
     this.loading = true;
     this.error = '';
+    this.cdr.markForCheck();
     const q = this.periodService.params();
     forkJoin({
       summary: this.api.summary(q),
       trends: this.api.trends(q),
       spending: this.api.spending(q),
-      recent: this.api.recent(q),
+      // Recent activity is intentionally independent of the analytics period.
+      recent: this.api.recent(),
       budgets: this.api.budgets(q),
       goals: this.api.goals(),
     }).subscribe({
@@ -83,7 +86,10 @@ export class DashboardPage implements OnDestroy {
         this.pendingTrend = r.trends;
         this.pendingSpend = r.spending;
         this.loading = false;
-        queueMicrotask(() => {
+        // This app uses zoneless change detection; notify Angular before drawing
+        // charts so the conditional canvas elements exist on the first load.
+        this.cdr.markForCheck();
+        requestAnimationFrame(() => {
           this.drawTrend(r.trends);
           this.drawSpend(r.spending);
         });
@@ -91,6 +97,7 @@ export class DashboardPage implements OnDestroy {
       error: (e) => {
         this.error = e.error?.message || 'Could not load dashboard.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
