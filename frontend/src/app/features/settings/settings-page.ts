@@ -32,6 +32,12 @@ export class SettingsPage {
   });
 
   constructor() {
+    this.load();
+  }
+
+  load() {
+    this.loading = true;
+    this.error = '';
     this.api.profile().subscribe({
       next: (p) => {
         this.profile.patchValue({

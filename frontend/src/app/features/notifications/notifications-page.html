@@ -1,5 +1,5 @@
 <div class="page-content">
-  @if (error) { <div class="alert-error">{{ error }}</div> }
+  @if (error) { <div class="alert-error">{{ error }} <button type="button" (click)="load()">Retry</button></div> }
   <section class="panel">
     <div class="panel-head">
       <div><h3>Notifications</h3><p>Budget, goal, and account alerts.</p></div>

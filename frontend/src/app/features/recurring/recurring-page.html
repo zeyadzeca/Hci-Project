@@ -3,7 +3,8 @@
     <div><h3>Recurring transactions</h3><p>Persistent automatic income and expense schedules.</p></div>
     <div class="row-actions"><a class="primary-btn" routerLink="/income">Add income</a><a class="primary-btn" routerLink="/expenses">Add expense</a></div>
   </div>
-  @if (error) { <div class="alert-error page-error">{{ error }}</div> }
+  <p class="period-note">Showing schedules with next occurrence in <b>{{ periodService.label() }}</b></p>
+  @if (error) { <div class="alert-error page-error">{{ error }} <button type="button" (click)="load()">Retry</button></div> }
   @if (loading) { <div class="loading-panel">Loading recurring schedules…</div> }
   @if (!loading) {
     <section class="panel data-table">
@@ -14,12 +15,29 @@
           <span>{{ item.frequency | titlecase }} · {{ item.active ? 'Active' : 'Paused' }}</span>
           <span>{{ item.nextOccurrence | date:'mediumDate' }}</span>
           <strong [class.positive]="item.kind === 'income'" [class.negative]="item.kind === 'expenses'">{{ item.kind === 'income' ? '+' : '−' }}{{ item.amount | egp }}</strong>
-          <div class="row-actions"><button (click)="toggle(item)">{{ item.active ? 'Pause' : 'Resume' }}</button><button (click)="archive(item)">Archive</button></div>
+          <div class="row-actions"><button (click)="edit(item)">Edit</button><button (click)="toggle(item)">{{ item.active ? 'Pause' : 'Resume' }}</button><button (click)="archive(item)">Archive</button></div>
         </div>
       } @empty {
         <div class="empty-state">No recurring schedules. Create one while adding an <a class="text-btn" routerLink="/income">income</a> or <a class="text-btn" routerLink="/expenses">expense</a>.</div>
       }
     </section>
+    @if (editing) {
+      <section class="panel">
+        <h3>Edit schedule</h3>
+        <form class="form-grid" (ngSubmit)="saveEdit()">
+          <label>Name<input name="name" [(ngModel)]="draft.name" required /></label>
+          <label>Amount<input name="amount" type="number" step="0.01" min="0.01" [(ngModel)]="draft.amount" required /></label>
+          <label>Frequency
+            <select name="frequency" [(ngModel)]="draft.frequency">
+              <option>DAILY</option><option>WEEKLY</option><option>MONTHLY</option><option>YEARLY</option>
+            </select>
+          </label>
+          <label>Next occurrence<input name="next" type="date" [(ngModel)]="draft.nextOccurrence" required /></label>
+          <label>End date<input name="end" type="date" [(ngModel)]="draft.endDate" /></label>
+          <div class="row-actions"><button class="primary-btn" type="submit">Save</button><button type="button" (click)="editing = null">Cancel</button></div>
+        </form>
+      </section>
+    }
   }
 </div>
 @if (toast) { <div class="toast">✓ {{ toast }}</div> }

@@ -5,7 +5,7 @@ FINORA is an Angular + Express + Microsoft SQL Server application for personal f
 ## Architecture
 
 - `frontend/` — Angular 22 standalone app (router, reactive forms, HTTP interceptor, route guards, Chart.js)
-- `backend/` — Express REST API with JWT auth, parameterized `mssql`/`msnodesqlv8` queries, recurring transaction scheduler
+- `backend/` — Express API: routes → controllers → services → repositories → SQL Server. JWT auth, parameterized `mssql`/`msnodesqlv8` queries, recurring scheduler
 - `database/` — SQL Server schema (`BudgetTrackerDB`) plus additive migrations
 
 Ownership is always taken from the verified JWT `sub` claim. Monetary values use `DECIMAL(19,2)`.
@@ -15,6 +15,7 @@ Ownership is always taken from the verified JWT `sub` claim. Monetary values use
 1. Install SQL Server Express (Windows Authentication) and ODBC Driver 17 for SQL Server.
 2. In SSMS, run `database/BudgetTrackerDB_SQLServer.sql`.
 3. Run `database/migrations/001_password_reset_and_job_runs.sql`.
+4. Optional demo data: `node --env-file=.env scripts/create-demo-user.js` from `backend/`, then run `database/FINORA_Demo_Seed.sql`. The seed does not insert passwords and skips rows that already exist. Default login is `demo@finora.local` / `DemoPass123!` unless `DEMO_PASSWORD` is set.
 
 Example trusted connection:
 
@@ -67,7 +68,7 @@ API URL: `frontend/src/environments/environment.ts`.
 - `POST /api/auth/login`
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
-- `POST /api/auth/forgot-password` (hashed reset token stored; email send requires `SMTP_HOST` / `SMTP_FROM`)
+- `POST /api/auth/forgot-password` returns 503 until `SMTP_HOST` and `SMTP_FROM` are set. Reset tokens are not created or logged without a delivery provider.
 - `POST /api/auth/reset-password`
 
 ### Dashboard
@@ -95,6 +96,8 @@ API URL: `frontend/src/environments/environment.ts`.
 - `GET /api/reports/categories`
 - `GET /api/reports/budget-performance`
 - `GET /api/reports/savings`
+- `GET /api/reports/export.csv`
+- `GET /api/reports/export.html` (escaped HTML for print-to-PDF)
 
 ### Settings / notifications
 - `GET|PUT /api/settings/profile`
@@ -109,6 +112,12 @@ API URL: `frontend/src/environments/environment.ts`.
 ## Recurring transactions
 
 Creating an expense or income with `recurring: true` and `frequency` (`DAILY|WEEKLY|MONTHLY|YEARLY`) writes a schedule. A backend interval job generates due rows inside SQL transactions. Duplicate generation is blocked by unique indexes on `(Recurring*ID, date)`.
+
+- `GET /api/recurring`
+- `PUT /api/recurring/:kind/:id` edits name, amount, frequency, next date, and optional end date
+- `PATCH /api/recurring/:kind/:id` with `{ "active": true|false }` pauses or resumes
+- `DELETE /api/recurring/:kind/:id` archives the schedule
+- `GET /api/recurring/runs` returns recent job history
 
 ## Security
 

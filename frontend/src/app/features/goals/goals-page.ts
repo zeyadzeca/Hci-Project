@@ -2,6 +2,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
+import { PeriodService } from '../../core/period.service';
 import { Goal } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
 
@@ -15,6 +16,7 @@ export class GoalsPage {
   private api = inject(ApiService);
   private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
+  periodService = inject(PeriodService);
   goals: Goal[] = [];
   history: any[] = [];
   error = '';
@@ -62,7 +64,6 @@ export class GoalsPage {
   get activeGoals() {
     return this.goals.filter(g => (g.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
   }
-
   get totalSaved() {
 
     return this.activeGoals.reduce((s, x) => s + Number(x.saved), 0);
@@ -130,7 +131,7 @@ export class GoalsPage {
 
   openContribute(g: Goal) {
     this.active = g;
-    this.contrib.reset({ amount: 0, date: new Date().toISOString().slice(0, 10), note: '' });
+    this.contrib.reset({ amount: 0, date: this.periodService.defaultDate(), note: '' });
     this.contributeOpen = true;
   }
 
@@ -153,7 +154,7 @@ export class GoalsPage {
   showHistory(g: Goal) {
     this.active = g;
     this.error = '';
-    this.api.contributions(g.id).subscribe({
+    this.api.contributions(g.id, this.periodService.params()).subscribe({
       next: (rows) => {
         this.history = rows;
         this.historyOpen = true;
@@ -164,3 +165,4 @@ export class GoalsPage {
     });
   }
 }
+

@@ -121,6 +121,44 @@ function assert(name, ok, detail) {
   const budgets = await req('GET', '/budgets?month=12&year=2026', null, token);
   assert('budget actual spending and remaining', Number(budgets.json[0].spent) === 300 && Number(budgets.json[0].remaining) === 900);
 
+  // Global period filter: month-only, year-only, both, all-time
+  const dashMonth = await req('GET', '/dashboard/summary?month=12', null, token);
+  assert('month-only summary', dashMonth.status === 200 && Number(dashMonth.json.monthlyIncome) === 10000 && Number(dashMonth.json.monthlyExpenses) === 300, JSON.stringify(dashMonth.json));
+  const dashEmptyMonth = await req('GET', '/dashboard/summary?month=11', null, token);
+  assert('empty month summary', Number(dashEmptyMonth.json.monthlyIncome) === 0 && Number(dashEmptyMonth.json.monthlyExpenses) === 0);
+  const dashYear = await req('GET', '/dashboard/summary?year=2026', null, token);
+  assert('year-only summary', Number(dashYear.json.monthlyIncome) === 10000 && Number(dashYear.json.monthlyExpenses) === 300);
+  const dashEmptyYear = await req('GET', '/dashboard/summary?year=2025', null, token);
+  assert('empty year summary', Number(dashEmptyYear.json.monthlyIncome) === 0);
+  const dashAll = await req('GET', '/dashboard/summary', null, token);
+  assert('all-time summary', Number(dashAll.json.monthlyIncome) === 10000 && Number(dashAll.json.monthlyExpenses) === 300 && Number(dashAll.json.totalBalance) === 9700, JSON.stringify(dashAll.json));
+  const dashBad = await req('GET', '/dashboard/summary?month=13', null, token);
+  assert('invalid month rejected', dashBad.status === 400);
+  const expMonth = await req('GET', '/expenses?month=12', null, token);
+  assert('records month filter', expMonth.status === 200 && expMonth.json.total === 1 && Number(expMonth.json.sum) === 300, JSON.stringify(expMonth.json.total));
+  const expYear = await req('GET', '/expenses?year=2025', null, token);
+  assert('records empty year filter', expYear.json.total === 0);
+  const expAll = await req('GET', '/expenses', null, token);
+  assert('records all-time default', expAll.json.total === 1);
+  const spendMonth = await req('GET', '/dashboard/spending-by-category?month=12', null, token);
+  assert('spending month filter', spendMonth.json.length === 1 && Number(spendMonth.json[0].amount) === 300);
+  const recentMonth = await req('GET', '/dashboard/recent-transactions?month=11', null, token);
+  assert('recent month filter', recentMonth.json.length === 0);
+  const contribMonth = await req('GET', `/goals/${goal.json.id}/contributions?month=12&year=2026`, null, token);
+  assert('contributions period filter', contribMonth.json.length === 1);
+  const contribEmpty = await req('GET', `/goals/${goal.json.id}/contributions?month=11`, null, token);
+  assert('contributions empty period', contribEmpty.json.length === 0);
+  const budAll = await req('GET', '/budgets', null, token);
+  assert('budgets all-time list', budAll.status === 200 && budAll.json.length === 1);
+  const budYear = await req('GET', '/budgets?year=2025', null, token);
+  assert('budgets empty year', budYear.json.length === 0);
+  const repMonth = await req('GET', '/reports/overview?month=12', null, token);
+  assert('report month-only', Number(repMonth.json.income) === 10000 && repMonth.json.label.includes('Dec'), JSON.stringify(repMonth.json));
+  const repAll = await req('GET', '/reports/overview', null, token);
+  assert('report all-time', Number(repAll.json.income) === 10000 && repAll.json.label === 'All time');
+  const repCats = await req('GET', '/reports/categories?month=11', null, token);
+  assert('report categories empty period', repCats.json.length === 0);
+
   const excess = await req('POST', `/goals/${goal.json.id}/contributions`, { amount: 401, date: '2026-12-03' }, token);
   assert('excess goal contribution rejected', excess.status === 400);
   const complete = await req('POST', `/goals/${goal.json.id}/contributions`, { amount: 400, date: '2026-12-04' }, token);

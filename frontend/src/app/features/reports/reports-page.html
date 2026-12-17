@@ -2,16 +2,23 @@
   <div class="page-actions">
     <div><h3>Financial reports</h3><p>Insights from your SQL Server records.</p></div>
     <div class="table-tools">
-      <input type="date" [(ngModel)]="from" />
-      <input type="date" [(ngModel)]="to" />
-      <select [(ngModel)]="month">@for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) { <option [ngValue]="m">{{ m }}</option> }</select>
-      <input type="number" [(ngModel)]="year" />
-      <button class="outline-btn" (click)="load()">Apply</button>
+      <select [ngModel]="period().month ?? ''" (ngModelChange)="onMonth($event)" aria-label="Month">
+        <option value="">Any month</option>
+        @for (m of monthNames; track $index) { <option [ngValue]="$index + 1">{{ m }}</option> }
+      </select>
+      <app-year-select [value]="period().year" (valueChange)="onYear($event)" ariaLabel="Year" />
+      <button class="outline-btn" type="button" (click)="periodService.reset()">All time</button>
+      <input type="date" [(ngModel)]="from" aria-label="From date" />
+      <input type="date" [(ngModel)]="to" aria-label="To date" />
+      <button class="outline-btn" (click)="apply()">Apply</button>
       <button class="outline-btn" [disabled]="loading || !overview" (click)="exportCsv()">CSV</button>
       <button class="outline-btn" [disabled]="loading || !overview" (click)="exportPdf()">PDF</button>
     </div>
   </div>
-  @if (error) { <div class="alert-error">{{ error }}</div> }
+  <p class="period-note">Reporting period: <b>{{ overview?.label || periodService.label() }}</b>
+    @if (customRange) { <span class="warn">· custom date range overrides the global period</span> <button type="button" class="text-btn" (click)="useGlobalPeriod()">Use global period</button> }
+  </p>
+  @if (error) { <div class="alert-error">{{ error }} <button type="button" (click)="load()">Retry</button></div> }
   @if (loading) { <div class="loading-panel">Loading reports…</div> }
   @if (!loading && overview) {
     <div class="stats-grid three">
@@ -38,10 +45,10 @@
       } @empty { <p class="empty-state">Create budgets to see variance.</p> }
     </section>
     <section class="panel">
-      <h3>Monthly cash flow {{ year }}</h3>
-      @for (c of cash; track c.month) {
+      <h3>Monthly cash flow</h3>
+      @for (c of cash; track c.year + '-' + c.month) {
         <div class="budget-line">
-          <div><b>Month {{ c.month }}</b><small>Net {{ c.net | egp }}</small></div>
+          <div><b>{{ c.label }}</b><small>Net {{ c.net | egp }}</small></div>
           <div class="progress"><span [style.width.%]="c.income ? Math.min(100, c.expenses / c.income * 100) : 0"></span></div>
         </div>
       }
