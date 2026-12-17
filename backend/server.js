@@ -1,18 +1,19 @@
 const express = require("express");
 const cors = require("cors");
 const { connectDB, closeDB } = require("./config/db");
+const env = require("./config/environment");
 const { securityHeaders } = require("./middleware/security");
 const { notFound, errorHandler } = require("./middleware/error");
 const routes = require("./routes");
 const recurring = require("./services/recurringService");
 
-if (!process.env.JWT_SECRET) {
+if (!env.jwtSecret) {
   console.error("JWT_SECRET is required.");
   process.exit(1);
 }
 
 const app = express();
-const origins = (process.env.CLIENT_ORIGIN || "http://localhost:4200").split(",").map((x) => x.trim());
+const origins = env.clientOrigin.split(",").map((x) => x.trim());
 app.use(securityHeaders);
 app.use(cors({ origin: origins, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
@@ -31,7 +32,7 @@ app.use("/api", routes);
 app.use(notFound);
 app.use(errorHandler);
 
-const port = Number(process.env.PORT || 5000);
+const port = env.port;
 let server;
 let jobTimer;
 
@@ -39,7 +40,7 @@ let jobTimer;
   try {
     await connectDB();
     server = app.listen(port, () => console.log(`FINORA API listening on http://localhost:${port}`));
-    jobTimer = recurring.start(Number(process.env.RECURRING_INTERVAL_MS || 60000));
+    jobTimer = recurring.start(env.recurringIntervalMs);
   } catch (e) {
     console.error("API startup failed:", e.message);
     process.exitCode = 1;

@@ -1,88 +1,62 @@
-const { connectDB } = require("../config/db");
-const { sql, period, money, dateOnly, badRequest } = require("../utils/helpers");
+const { dateFilter, money, dateOnly, badRequest } = require("../utils/helpers");
+const repo = require("../repositories/reportRepository");
+const { csvRow, htmlEscape } = require("../utils/export");
 
-function range(query) {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Explicit from/to local range wins; otherwise the global month/year period applies.
+function filter(query) {
   if (query.from && query.to) {
     const from = dateOnly(query.from);
     const to = dateOnly(query.to);
     if (from > to) badRequest("The start date must not be after the end date.");
-    return { from, to };
+    return { month: null, year: null, from, to, monthOnly: false, custom: true };
   }
-  const { month, year } = period(query);
-  const from = `${year}-${String(month).padStart(2, "0")}-01`;
-  const last = new Date(year, month, 0).getDate();
-  const to = `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
-  return { from, to, month, year };
+  return { ...dateFilter(query), custom: false };
+}
+
+function periodLabel(f) {
+  if (f.custom) return `${f.from} to ${f.to}`;
+  if (f.month && f.year) return `${MONTHS[f.month - 1]} ${f.year}`;
+  if (f.year) return `Year ${f.year}`;
+  if (f.month) return `${MONTHS[f.month - 1]} (all years)`;
+  return "All time";
 }
 
 async function overview(uid, query) {
-  const { from, to } = range(query);
-  const p = await connectDB();
-  const r = await p
-    .request()
-    .input("uid", sql.BigInt, uid)
-    .input("from", sql.Date, from)
-    .input("to", sql.Date, to)
-    .query(
-      `SELECT
-         COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND IncomeDate BETWEEN @from AND @to),0) income,
-         COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND ExpenseDate BETWEEN @from AND @to),0) expenses`
-    );
-  const income = money(r.recordset[0].income);
-  const expenses = money(r.recordset[0].expenses);
-  return { from, to, income, expenses, net: money(income - expenses), savingsRate: income ? money((income - expenses) * 100 / income) : 0 };
+  const f = filter(query);
+  const row = (await repo.totals(uid, f)).recordset[0];
+  const income = money(row.income);
+  const expenses = money(row.expenses);
+  return { from: f.from, to: f.to, label: periodLabel(f), income, expenses, net: money(income - expenses), savingsRate: income ? money((income - expenses) * 100 / income) : 0 };
 }
 
 async function cashFlow(uid, query) {
-  const { year } = period({ month: 1, year: query.year });
-  const p = await connectDB();
-  const r = await p
-    .request()
-    .input("uid", sql.BigInt, uid)
-    .input("year", sql.SmallInt, year)
-    .query(
-      `SELECT m.n month,
-              COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND YEAR(IncomeDate)=@year AND MONTH(IncomeDate)=m.n),0) income,
-              COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND YEAR(ExpenseDate)=@year AND MONTH(ExpenseDate)=m.n),0) expenses
-       FROM (SELECT 1 n UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6
-             UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12) m`
-    );
-  return r.recordset.map((x) => ({ ...x, income: money(x.income), expenses: money(x.expenses), net: money(x.income - x.expenses) }));
+  const f = dateFilter(query);
+  const rows = await repo.cashFlow(uid, f.year);
+  return rows.recordset.map((x) => ({
+    year: x.year,
+    month: x.month,
+    label: `${MONTHS[x.month - 1]} ${x.year}`,
+    income: money(x.income),
+    expenses: money(x.expenses),
+    net: money(x.income - x.expenses),
+  }));
 }
 
 async function categories(uid, query) {
-  const { from, to } = range(query);
-  const p = await connectDB();
-  const r = await p
-    .request()
-    .input("uid", sql.BigInt, uid)
-    .input("from", sql.Date, from)
-    .input("to", sql.Date, to)
-    .query(
-      `SELECT c.CategoryName category, COALESCE(SUM(e.Amount),0) amount
-       FROM dbo.Expenses e JOIN dbo.Categories c ON c.CategoryID=e.CategoryID
-       WHERE e.UserID=@uid AND e.ExpenseDate BETWEEN @from AND @to
-       GROUP BY c.CategoryName ORDER BY amount DESC`
-    );
-  return r.recordset.map((x) => ({ category: x.category, amount: money(x.amount) }));
+  const f = filter(query);
+  const rows = await repo.categories(uid, f);
+  return rows.recordset.map((x) => ({ category: x.category, amount: money(x.amount) }));
 }
 
 async function budgetPerformance(uid, query) {
-  const { month, year } = period(query);
-  const p = await connectDB();
-  const r = await p
-    .request()
-    .input("uid", sql.BigInt, uid)
-    .input("month", sql.TinyInt, month)
-    .input("year", sql.SmallInt, year)
-    .query(
-      `SELECT c.CategoryName category, b.BudgetAmount budget,
-              COALESCE((SELECT SUM(e.Amount) FROM dbo.Expenses e WHERE e.UserID=b.UserID AND e.CategoryID=b.CategoryID AND YEAR(e.ExpenseDate)=b.BudgetYear AND MONTH(e.ExpenseDate)=b.BudgetMonth),0) spent
-       FROM dbo.Budgets b JOIN dbo.Categories c ON c.CategoryID=b.CategoryID
-       WHERE b.UserID=@uid AND b.BudgetMonth=@month AND b.BudgetYear=@year`
-    );
-  return r.recordset.map((x) => ({
+  const f = dateFilter(query);
+  const rows = await repo.budgets(uid, f.month, f.year);
+  return rows.recordset.map((x) => ({
     category: x.category,
+    month: x.month,
+    year: x.year,
     budget: money(x.budget),
     spent: money(x.spent),
     variance: money(x.budget - x.spent),
@@ -90,17 +64,8 @@ async function budgetPerformance(uid, query) {
 }
 
 async function savings(uid) {
-  const p = await connectDB();
-  const r = await p
-    .request()
-    .input("uid", sql.BigInt, uid)
-    .query(
-      `SELECT g.Title name, g.TargetAmount target,
-              COALESCE((SELECT SUM(gc.Amount) FROM dbo.GoalContributions gc WHERE gc.GoalID=g.GoalID AND gc.UserID=g.UserID),0) saved,
-              g.GoalStatus status
-       FROM dbo.Goals g WHERE g.UserID=@uid`
-    );
-  return r.recordset.map((x) => ({
+  const rows = await repo.savings(uid);
+  return rows.recordset.map((x) => ({
     name: x.name,
     target: money(x.target),
     saved: money(x.saved),
@@ -109,4 +74,27 @@ async function savings(uid) {
   }));
 }
 
-module.exports = { overview, cashFlow, categories, budgetPerformance, savings };
+async function toCsv(uid, query) {
+  const [view, cats, budget] = await Promise.all([overview(uid, query), categories(uid, query), budgetPerformance(uid, query)]);
+  const lines = [csvRow(["Type", "Label", "Amount"])];
+  lines.push(csvRow(["Period", view.label, ""]));
+  lines.push(csvRow(["Overview", "Income", view.income]), csvRow(["Overview", "Expenses", view.expenses]), csvRow(["Overview", "Net", view.net]));
+  cats.forEach((c) => lines.push(csvRow(["Category", c.category, c.amount])));
+  budget.forEach((b) => lines.push(csvRow(["Budget", `${b.category} ${b.month}/${b.year}`, `${b.spent}/${b.budget}`])));
+  return `﻿${lines.join("\r\n")}`;
+}
+
+async function toHtml(uid, query) {
+  const [view, cats, budget] = await Promise.all([overview(uid, query), categories(uid, query), budgetPerformance(uid, query)]);
+  const catItems = cats.map((c) => `<li>${htmlEscape(c.category)}: ${htmlEscape(c.amount)} EGP</li>`).join("");
+  const budgetItems = budget.map((b) => `<li>${htmlEscape(b.category)} (${b.month}/${b.year}): ${htmlEscape(b.spent)} / ${htmlEscape(b.budget)} EGP</li>`).join("");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>FINORA Report</title></head><body>
+    <h1>FINORA financial report</h1>
+    <p>Period: ${htmlEscape(view.label)}</p>
+    <p>Income ${htmlEscape(view.income)} EGP · Expenses ${htmlEscape(view.expenses)} EGP · Net ${htmlEscape(view.net)} EGP</p>
+    <h2>Categories</h2><ul>${catItems}</ul>
+    <h2>Budgets</h2><ul>${budgetItems}</ul>
+    </body></html>`;
+}
+
+module.exports = { overview, cashFlow, categories, budgetPerformance, savings, toCsv, toHtml };

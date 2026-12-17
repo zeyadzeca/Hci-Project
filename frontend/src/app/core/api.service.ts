@@ -16,27 +16,24 @@ export class ApiService {
     return p;
   }
 
-  snapshot(month?: number, year?: number) {
-    return this.http.get<any>(`${this.base}/data`, { params: this.params({ month, year }) });
-  }
   categories() {
     return this.http.get<Category[]>(`${this.base}/categories`);
   }
-  summary(month: number, year: number) {
-    return this.http.get<DashboardSummary>(`${this.base}/dashboard/summary`, { params: this.params({ month, year }) });
+  summary(q: Record<string, string | number | undefined>) {
+    return this.http.get<DashboardSummary>(`${this.base}/dashboard/summary`, { params: this.params(q) });
   }
-  trends(month: number, year: number) {
-    return this.http.get<{ year: number; month: number; income: number; expenses: number }[]>(`${this.base}/dashboard/trends`, {
-      params: this.params({ month, year }),
+  trends(q: Record<string, string | number | undefined>) {
+    return this.http.get<{ label: string; year: number | null; month: number | null; day: number | null; income: number; expenses: number }[]>(`${this.base}/dashboard/trends`, {
+      params: this.params(q),
     });
   }
-  spending(month: number, year: number) {
+  spending(q: Record<string, string | number | undefined>) {
     return this.http.get<{ category: string; amount: number }[]>(`${this.base}/dashboard/spending-by-category`, {
-      params: this.params({ month, year }),
+      params: this.params(q),
     });
   }
-  recent() {
-    return this.http.get<any[]>(`${this.base}/dashboard/recent-transactions`);
+  recent(q: Record<string, string | number | undefined> = {}) {
+    return this.http.get<any[]>(`${this.base}/dashboard/recent-transactions`, { params: this.params(q) });
   }
   listRecords(kind: 'expenses' | 'income', q: Record<string, string | number | undefined>) {
     return this.http.get<{ items: RecordItem[]; total: number; sum: number; page: number; pageSize: number }>(`${this.base}/${kind}`, {
@@ -49,8 +46,8 @@ export class ApiService {
   deleteRecord(kind: 'expenses' | 'income' | 'budgets' | 'goals', id: number) {
     return this.http.delete(`${this.base}/${kind}/${id}`);
   }
-  recurring() {
-    return this.http.get<RecurringSchedule[]>(`${this.base}/recurring`);
+  recurring(q: Record<string, string | number | undefined> = {}) {
+    return this.http.get<RecurringSchedule[]>(`${this.base}/recurring`, { params: this.params(q) });
   }
   setRecurringActive(schedule: RecurringSchedule, active: boolean) {
     return this.http.patch(`${this.base}/recurring/${schedule.kind}/${schedule.id}`, { active });
@@ -58,8 +55,14 @@ export class ApiService {
   archiveRecurring(schedule: RecurringSchedule) {
     return this.http.delete(`${this.base}/recurring/${schedule.kind}/${schedule.id}`);
   }
-  budgets(month: number, year: number) {
-    return this.http.get<Budget[]>(`${this.base}/budgets`, { params: this.params({ month, year }) });
+  updateRecurring(schedule: RecurringSchedule, body: { name: string; amount: number; frequency: string; nextOccurrence: string; endDate?: string | null }) {
+    return this.http.put(`${this.base}/recurring/${schedule.kind}/${schedule.id}`, body);
+  }
+  exportReport(format: 'csv' | 'html', q: Record<string, string | number | undefined>) {
+    return this.http.get(`${this.base}/reports/export.${format}`, { params: this.params(q), responseType: 'blob' });
+  }
+  budgets(q: Record<string, string | number | undefined>) {
+    return this.http.get<Budget[]>(`${this.base}/budgets`, { params: this.params(q) });
   }
   saveBudget(body: any, id?: number) {
     return id ? this.http.put(`${this.base}/budgets/${id}`, body) : this.http.post(`${this.base}/budgets`, body);
@@ -73,20 +76,20 @@ export class ApiService {
   contribute(id: number, body: { amount: number; date: string; note?: string }) {
     return this.http.post(`${this.base}/goals/${id}/contributions`, body);
   }
-  contributions(id: number) {
-    return this.http.get<any[]>(`${this.base}/goals/${id}/contributions`);
+  contributions(id: number, q: Record<string, string | number | undefined> = {}) {
+    return this.http.get<any[]>(`${this.base}/goals/${id}/contributions`, { params: this.params(q) });
   }
   reportOverview(q: Record<string, string | number | undefined>) {
     return this.http.get<any>(`${this.base}/reports/overview`, { params: this.params(q) });
   }
-  cashFlow(year: number) {
-    return this.http.get<any[]>(`${this.base}/reports/cash-flow`, { params: this.params({ year }) });
+  cashFlow(q: Record<string, string | number | undefined>) {
+    return this.http.get<any[]>(`${this.base}/reports/cash-flow`, { params: this.params(q) });
   }
   reportCategories(q: Record<string, string | number | undefined>) {
     return this.http.get<any[]>(`${this.base}/reports/categories`, { params: this.params(q) });
   }
-  budgetPerformance(month: number, year: number) {
-    return this.http.get<any[]>(`${this.base}/reports/budget-performance`, { params: this.params({ month, year }) });
+  budgetPerformance(q: Record<string, string | number | undefined>) {
+    return this.http.get<any[]>(`${this.base}/reports/budget-performance`, { params: this.params(q) });
   }
   reportSavings() {
     return this.http.get<any[]>(`${this.base}/reports/savings`);

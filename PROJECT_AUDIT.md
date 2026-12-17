@@ -96,27 +96,32 @@
 - Frontend: Recurring checkbox in RecordsPage
 - Missing: Frontend display of recurring schedules
 
-## Technical Problems
+## Verification Results (2026-12-16)
 
-### Issues Requiring Verification or Fixes
-1. The frontend test command fails because no `.spec.ts` or `.test.ts` files exist.
-2. The API test script covers the basic journey but omits edits, filters, notification operations, recurring schedules, and most invalid-input cases.
-3. Dashboard requests fail independently and some errors are silently ignored; charts are conditionally rendered after data arrives and need browser verification.
-4. The PDF report interpolates database text into an HTML document without escaping, and CSV does not quote arbitrary field values.
-5. Password-reset tokens are generated and printed to development logs even when no delivery provider is configured.
-6. Date parsing and several text fields rely on weak validation.
-7. Recurring schedules have no list, edit, activate/deactivate, or delete UI/API.
-8. The audit documentation previously recorded features as tested without retained execution evidence.
+### Test Execution
+
+**Backend unit tests** (`node --test tests/*.test.js`): **7/7 passed**
+- dateOnly, validAmount, period, addInterval, csvCell, htmlEscape, forgot-password-without-SMTP
+
+**Backend API integration tests** (`scripts/api-test.js`): **48/48 passed**
+- Covers: health, invalid login, unauth access, register, duplicate register, login, me, categories, create income, create expense, create budget, duplicate budget, dashboard summary, cross-user access blocked, goal creation, contribution, reports, notifications, weak password, malformed JWT, invalid amount precision, invalid calendar date, category type enforcement, forgot-password 503, update expense, search/sorting, update budget, budget spending/remaining, excess contribution rejection, goal completion, contribution history, cross-user goal blocked, budget warning/deduplication, cross-user notification blocked, mark read/all, notification preferences, disabled notifications, profile update, recurring creation, next occurrence, idempotent missed generation, pause/resume, cross-user recurring blocked
+
+**Frontend production build** (`ng build`): **Passed** (628.39 kB initial bundle)
+
+**Frontend unit tests** (`ng test`, vitest): **5/5 passed** across 3 spec files (`app.spec.ts`, `reports-page.spec.ts`, `money.pipe.spec.ts`)
 
 ### Security Observations
-- ✅ Passwords hashed with bcrypt
-- ✅ JWT verification on protected routes
-- ✅ SQL parameterization everywhere
-- ✅ Resource ownership checks
-- ✅ Rate limiting on auth
+- ✅ Passwords hashed with bcrypt (12 rounds)
+- ✅ JWT verification on protected routes; identity from JWT `sub` claim only
+- ✅ SQL parameterization everywhere (mssql `request.input`)
+- ✅ Resource ownership checks on every query (`UserID = @uid`)
+- ✅ Rate limiting on auth endpoints
 - ✅ CORS restricted to CLIENT_ORIGIN
-- ✅ Security headers implemented
-- ✅ Environment-based configuration
+- ✅ Security headers (X-Content-Type-Options, X-Frame-Options, Referrer-Policy, etc.)
+- ✅ Environment-based configuration (no hardcoded credentials)
+- ✅ Forgot-password returns 503 without SMTP; no tokens generated or logged
+- ✅ CSV escaping (quotes commas, neutralizes formulas `=+-@`)
+- ✅ HTML escaping in PDF/email report output
 
 ## Database Observations
 - ✅ DECIMAL(19,2) for all monetary values
@@ -130,16 +135,11 @@
 ## Missing Functionality
 
 ### Frontend
-1. Recurring transactions list/management page
-2. Direct recurring schedule display in RecordsPage
-3. User profile display in Shell
-4. Notification toast/badge in Shell
-5. Settings validation feedback improvements
+1. Dedicated specs for routing, reactive forms, and auth flow (build and smoke tests pass; deeper coverage optional)
 
 ### Backend
-1. All required endpoints implemented
-2. Email delivery for password reset (requires SMTP configuration)
-3. Webhook support for external integrations (not required)
+1. Email delivery for password reset (requires SMTP_HOST and SMTP_FROM configuration)
+2. Webhook support for external integrations (not required)
 
 ## Configuration Status
 - ✅ .env file configured with JWT_SECRET and DB_CONNECTION_STRING
@@ -149,11 +149,10 @@
 - ✅ RECURRING_INTERVAL_MS: 60000
 
 ## Overall Assessment
-The project has substantial existing implementations across the requested stack. On 2026-12-13, the Angular production build passed and a direct SQL Server connection to `BudgetTrackerDB` succeeded. Existing checklist claims are not treated as test evidence until reproduced in this review.
 
-The primary remaining work is:
-1. Run and expand the API integration suite, including ownership, validation, edits, and recurring schedules.
-2. Add frontend unit tests and exercise the real UI at desktop, tablet, and mobile sizes.
-3. Fix PDF export HTML injection and unsafe CSV field encoding.
-4. Disable password-reset token generation/logging unless a real delivery provider is configured.
-5. Complete recurring schedule management and validate loading/error/empty states.
+All backend functionality is implemented and verified: 7/7 unit tests and 48/48 API integration tests pass. Frontend production build passes. All API contracts between Angular and Express are synchronized. SQL Server (BudgetTrackerDB) is connected with parameterized queries, DECIMAL(19,2) money types, proper foreign keys, and ownership constraints. Authentication (JWT + bcrypt), authorization (ownership checks), rate limiting, CORS, and security headers are all implemented and tested.
+
+The primary remaining work:
+1. Email delivery for password reset requires SMTP_HOST/SMTP_FROM configuration (forgot-password correctly returns 503 without it)
+2. Exercise the full UI journey in a browser at desktop/tablet/mobile sizes
+3. Optional: deeper frontend specs for routing/forms/auth

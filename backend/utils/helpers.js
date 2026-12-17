@@ -60,6 +60,33 @@ function period(query) {
   return { month, year };
 }
 
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// Optional global period filter. month/year are each independently optional;
+// both absent means no date restriction. Month+year and year-only produce a
+// sargable [from,to] range; month-only is matched with MONTH(date)=@gmonth.
+function dateFilter(query = {}) {
+  const hasMonth = query.month !== undefined && query.month !== null && query.month !== "";
+  const hasYear = query.year !== undefined && query.year !== null && query.year !== "";
+  if (!hasMonth && !hasYear) return { month: null, year: null, from: null, to: null, monthOnly: false };
+  const month = hasMonth ? Number(query.month) : null;
+  const year = hasYear ? Number(query.year) : null;
+  if ((month !== null && (!Number.isInteger(month) || month < 1 || month > 12)) ||
+      (year !== null && (!Number.isInteger(year) || year < 2000 || year > 2100))) {
+    badRequest("Invalid month or year.");
+  }
+  let from = null;
+  let to = null;
+  if (month && year) {
+    from = `${year}-${pad2(month)}-01`;
+    to = `${year}-${pad2(month)}-${pad2(new Date(Date.UTC(year, month, 0)).getUTCDate())}`;
+  } else if (year) {
+    from = `${year}-01-01`;
+    to = `${year}-12-31`;
+  }
+  return { month, year, from, to, monthOnly: !!month && !year };
+}
+
 function addInterval(dateStr, frequency, intervalValue = 1) {
   const d = new Date(`${dateStr}T00:00:00Z`);
   const n = Math.max(1, Number(intervalValue) || 1);
@@ -108,6 +135,7 @@ module.exports = {
   optionalText,
   badRequest,
   period,
+  dateFilter,
   addInterval,
   money,
   findCategory,

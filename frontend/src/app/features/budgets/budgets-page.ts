@@ -1,21 +1,26 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
+import { PeriodService } from '../../core/period.service';
 import { Budget, Category } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
+import { YearSelect } from '../../shared/year-select';
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 @Component({
   selector: 'app-budgets-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, EgpPipe, DecimalPipe],
+  imports: [ReactiveFormsModule, FormsModule, EgpPipe, DecimalPipe, YearSelect],
   templateUrl: './budgets-page.html',
 })
 export class BudgetsPage {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
-  month = new Date().getMonth() + 1;
-  year = new Date().getFullYear();
+  periodService = inject(PeriodService);
+  readonly period = this.periodService.period;
+  readonly monthNames = MONTH_NAMES;
   budgets: Budget[] = [];
   categories: Category[] = [];
   error = '';
@@ -31,13 +36,40 @@ export class BudgetsPage {
 
   constructor() {
     this.api.categories().subscribe({ next: (c) => (this.categories = c.filter((x) => x.type === 'EXPENSE')) });
-    this.load();
+    effect(() => {
+      this.period();
+      this.load();
+    });
+  }
+
+  onMonth(value: number | '') {
+    this.periodService.set(value === '' ? null : Number(value), this.periodService.year);
+  }
+
+  onYear(value: number | null) {
+    this.periodService.set(this.periodService.month, value);
+  }
+
+  // Budgets are created for a concrete month+year; fall back to the current month when the global period is partial.
+  get createPeriod() {
+    const now = new Date();
+    return {
+      month: this.periodService.month ?? now.getMonth() + 1,
+      year: this.periodService.year ?? now.getFullYear(),
+    };
   }
 
   load() {
-    this.api.budgets(this.month, this.year).subscribe({
-      next: (b) => (this.budgets = b),
-      error: (e) => (this.error = e.error?.message || 'Could not load budgets.'),
+    this.loading = true;
+    this.api.budgets(this.periodService.params()).subscribe({
+      next: (b) => {
+        this.budgets = b;
+        this.loading = false;
+      },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not load budgets.';
+        this.loading = false;
+      },
     });
   }
 
@@ -64,7 +96,7 @@ export class BudgetsPage {
     }
     this.busy = true;
     const v = this.form.getRawValue();
-    this.api.saveBudget({ ...v, month: this.month, year: this.year }, this.editing?.id).subscribe({
+    this.api.saveBudget({ ...v, ...this.createPeriod }, this.editing?.id).subscribe({
       next: () => {
         this.busy = false;
         this.modal = false;

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthResponse, User } from './models';
 import { tap } from 'rxjs/operators';
@@ -38,15 +39,40 @@ export class AuthService {
     return this.http.get<User>(`${environment.apiUrl}/auth/me`).pipe(tap((u) => (this.user = u)));
   }
 
+  /**
+   * Validates any persisted token against the backend before the first
+   * navigation. Clears invalid/expired sessions so guards see a clean state.
+   */
+  async initialize(): Promise<void> {
+    if (!this.token) return;
+    try {
+      await firstValueFrom(this.me());
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && (e.status === 401 || e.status === 403)) {
+        this.clearSession();
+      }
+    }
+  }
+
   logout() {
     const token = this.token;
     if (token) {
       this.http.post(`${environment.apiUrl}/auth/logout`, {}).subscribe({ error: () => undefined });
     }
+    this.clearSession();
+    void this.router.navigateByUrl('/login');
+  }
+
+  /** Clears the session on a 401; navigates to login only after initial navigation. */
+  expire() {
+    this.clearSession();
+    if (this.router.navigated) void this.router.navigateByUrl('/login');
+  }
+
+  private clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_SESSION);
     this.user = null;
-    void this.router.navigateByUrl('/login');
   }
 
   private store(r: AuthResponse, remember: boolean) {
