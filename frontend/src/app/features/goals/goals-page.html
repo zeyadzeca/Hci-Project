@@ -7,10 +7,10 @@
   <div class="stats-grid three">
     <article class="stat-card featured"><small>Total saved</small><strong>{{ totalSaved | egp }}</strong></article>
     <article class="stat-card"><small>Combined target</small><strong>{{ totalTarget | egp }}</strong></article>
-    <article class="stat-card"><small>Active goals</small><strong>{{ goals.length }}</strong></article>
+    <article class="stat-card"><small>Active goals</small><strong>{{ activeGoals.length }}</strong></article>
   </div>
   <div class="goal-cards">
-    @for (g of goals; track g.id) {
+    @for (g of activeGoals; track g.id) {
       <article class="panel goal-card">
         <div class="goal-banner"><span>◎</span>
           <div class="row-actions">

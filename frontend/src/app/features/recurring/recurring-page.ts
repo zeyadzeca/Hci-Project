@@ -1,5 +1,5 @@
-import { DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+﻿import { DatePipe, TitleCasePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -15,6 +15,7 @@ import { EgpPipe } from '../../shared/money.pipe';
 })
 export class RecurringPage {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   periodService = inject(PeriodService);
   items: RecurringSchedule[] = [];
   loading = true;
@@ -37,10 +38,12 @@ export class RecurringPage {
       next: (items) => {
         this.items = items;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load recurring schedules.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
