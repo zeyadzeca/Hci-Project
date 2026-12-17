@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
@@ -13,6 +13,7 @@ import { EgpPipe } from '../../shared/money.pipe';
 })
 export class GoalsPage {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   goals: Goal[] = [];
   history: any[] = [];
@@ -48,19 +49,26 @@ export class GoalsPage {
       next: (g) => {
         this.goals = g;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.loading = false;
+        this.cdr.markForCheck();
         this.error = e.error?.message || 'Could not load goals.';
       },
     });
   }
 
+  get activeGoals() {
+    return this.goals.filter(g => (g.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  }
+
   get totalSaved() {
-    return this.goals.reduce((s, x) => s + Number(x.saved), 0);
+
+    return this.activeGoals.reduce((s, x) => s + Number(x.saved), 0);
   }
   get totalTarget() {
-    return this.goals.reduce((s, x) => s + Number(x.target), 0);
+    return this.activeGoals.reduce((s, x) => s + Number(x.target), 0);
   }
   pct(g: Goal) {
     return g.target ? Math.min(100, (Number(g.saved) / Number(g.target)) * 100) : 0;
@@ -95,7 +103,9 @@ export class GoalsPage {
     this.error = '';
     this.api.saveGoal({ name: g.name, target: g.target, deadline: g.deadline, description: g.description, status: 'PAUSED' }, g.id).subscribe({
       next: () => {
+        this.goals = this.goals.filter(x => x.id !== g.id);
         this.toast = 'Goal archived successfully.';
+        this.cdr.markForCheck();
         this.load();
       },
       error: (e) => {
