@@ -36,6 +36,7 @@ import { finalize } from 'rxjs';
 export class RecordsPage {
   private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   periodService = inject(PeriodService);
@@ -128,6 +129,7 @@ export class RecordsPage {
         this.total = r.total;
         this.sum = Number(r.sum);
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load records.';

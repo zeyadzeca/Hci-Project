@@ -16,6 +16,7 @@ import { finalize } from 'rxjs';
 export class GoalsPage {
   private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   periodService = inject(PeriodService);
   goals: Goal[] = [];
@@ -50,19 +51,25 @@ export class GoalsPage {
       next: (g) => {
         this.goals = g;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
-        this.error = e.error?.message || 'Could not load goals.';
         this.loading = false;
+        this.cdr.markForCheck();
+        this.error = e.error?.message || 'Could not load goals.';
       },
     });
   }
 
+  get activeGoals() {
+    return this.goals.filter(g => (g.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  }
   get totalSaved() {
-    return this.goals.reduce((s, x) => s + Number(x.saved), 0);
+
+    return this.activeGoals.reduce((s, x) => s + Number(x.saved), 0);
   }
   get totalTarget() {
-    return this.goals.reduce((s, x) => s + Number(x.target), 0);
+    return this.activeGoals.reduce((s, x) => s + Number(x.target), 0);
   }
   pct(g: Goal) {
     return g.target ? Math.min(100, (Number(g.saved) / Number(g.target)) * 100) : 0;
@@ -127,6 +134,10 @@ export class GoalsPage {
         this.history = rows;
         this.historyOpen = true;
       },
+      error: (e) => {
+        this.error = e.error?.message || 'Could not load contribution history.';
+      },
     });
   }
 }
+

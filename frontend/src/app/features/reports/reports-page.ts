@@ -6,7 +6,20 @@ import { EgpPipe } from '../../shared/money.pipe';
 import { YearSelect } from '../../shared/year-select';
 import { forkJoin, finalize } from 'rxjs';
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 @Component({
   selector: 'app-reports-page',
@@ -21,6 +34,7 @@ export class ReportsPage {
   selectedMonth: number | null = null;
   selectedYear: number | null = null;
   readonly monthNames = MONTH_NAMES;
+
   from = '';
   to = '';
   overview: any = null;
@@ -90,13 +104,19 @@ export class ReportsPage {
   }
 
   load() {
-    if (Boolean(this.from) !== Boolean(this.to) || (this.from && this.to && this.from > this.to)) {
+    if (
+      Boolean(this.from) !== Boolean(this.to) ||
+      (this.from && this.to && this.from > this.to)
+    ) {
       this.error = 'Select a valid start and end date.';
       return;
     }
+
     const q = this.query();
     const key = JSON.stringify(q);
+
     if (key === this.lastKey) return;
+
     this.lastKey = key;
     this.loading = true;
     this.error = '';
@@ -144,17 +164,20 @@ export class ReportsPage {
       next: (blob) => {
         blob.text().then((html) => {
           const w = window.open('', '_blank');
+
           if (!w) {
             this.error = 'Allow pop-ups to print the report.';
             return;
           }
+
           w.document.write(html);
           w.document.close();
           w.focus();
           w.print();
         });
       },
-      error: (e) => (this.error = e.error?.message || 'Could not export the report.'),
+      error: (e) =>
+        (this.error = e.error?.message || 'Could not export the report.'),
     });
   }
 }

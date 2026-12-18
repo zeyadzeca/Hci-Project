@@ -15,9 +15,8 @@ router.use("/goals", resources.goals);
 router.use("/reports", resources.reports);
 router.use("/settings", resources.settings);
 router.use("/profile", resources.profile);
+router.use("/users", resources.users);
 router.use("/notifications", resources.notifications);
 router.use("/recurring", resources.recurring);
-
 router.use(require("./expenseRoutes"));
-
 module.exports = router;

@@ -34,10 +34,12 @@ export class RecurringPage {
       next: (items) => {
         this.items = items;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load recurring schedules.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }

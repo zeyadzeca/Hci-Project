@@ -1,3 +1,4 @@
+
 const { sql, query } = require("./db");
 
 // f = { month, year, from, to, monthOnly } from utils/helpers.dateFilter
@@ -11,19 +12,29 @@ function inputs(uid, f) {
 }
 
 function pred(col) {
-  return `(@gfrom IS NULL OR ${col} >= @gfrom) AND (@gto IS NULL OR ${col} <= @gto) AND (@gmonth IS NULL OR MONTH(${col})=@gmonth)`;
+  return `(@gfrom IS NULL OR ${col} >= @gfrom)
+          AND (@gto IS NULL OR ${col} <= @gto)
+          AND (@gmonth IS NULL OR MONTH(${col}) = @gmonth)`;
 }
 
 function totals(uid, f) {
   return query(
     `SELECT
-       COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND ${pred("IncomeDate")}),0) income,
-       COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND ${pred("ExpenseDate")}),0) expenses`,
+       COALESCE((
+         SELECT SUM(Amount)
+         FROM dbo.Income
+         WHERE UserID = @uid AND ${pred("IncomeDate")}
+       ), 0) income,
+       COALESCE((
+         SELECT SUM(Amount)
+         FROM dbo.Expenses
+         WHERE UserID = @uid AND ${pred("ExpenseDate")}
+       ), 0) expenses`,
     inputs(uid, f)
   );
 }
 
-function cashFlow(uid, year) {
+function cashFlow(uid, f) {
   return query(
     `SELECT years.[year] AS year, m.month AS month,
             COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND YEAR(IncomeDate)=years.[year] AND MONTH(IncomeDate)=m.month),0) income,
@@ -38,45 +49,84 @@ function cashFlow(uid, year) {
      ORDER BY years.[year], m.month`,
     [
       ["uid", sql.BigInt, uid],
-      ["year", sql.SmallInt, year],
+      ["year", sql.SmallInt, f.year],
+      ["gfrom", sql.Date, f.from],
+      ["gto", sql.Date, f.to],
     ]
   );
 }
 
 function categories(uid, f) {
   return query(
-    `SELECT c.CategoryName category, COALESCE(SUM(e.Amount),0) amount
-     FROM dbo.Expenses e JOIN dbo.Categories c ON c.CategoryID=e.CategoryID
-     WHERE e.UserID=@uid AND ${pred("e.ExpenseDate")}
-     GROUP BY c.CategoryName ORDER BY amount DESC`,
+    `SELECT
+       c.CategoryName category,
+       COALESCE(SUM(e.Amount), 0) amount
+     FROM dbo.Expenses e
+     JOIN dbo.Categories c ON c.CategoryID = e.CategoryID
+     WHERE e.UserID = @uid
+       AND ${pred("e.ExpenseDate")}
+     GROUP BY c.CategoryName
+     ORDER BY amount DESC`,
     inputs(uid, f)
   );
 }
 
-function budgets(uid, month, year) {
+function budgets(uid, f) {
   return query(
-    `SELECT c.CategoryName category, b.BudgetAmount budget, b.BudgetMonth month, b.BudgetYear year,
-            COALESCE((SELECT SUM(e.Amount) FROM dbo.Expenses e WHERE e.UserID=b.UserID AND e.CategoryID=b.CategoryID AND YEAR(e.ExpenseDate)=b.BudgetYear AND MONTH(e.ExpenseDate)=b.BudgetMonth),0) spent
-     FROM dbo.Budgets b JOIN dbo.Categories c ON c.CategoryID=b.CategoryID
-     WHERE b.UserID=@uid
-       AND (@month IS NULL OR b.BudgetMonth=@month)
-       AND (@year IS NULL OR b.BudgetYear=@year)`,
-    [
-      ["uid", sql.BigInt, uid],
-      ["month", sql.TinyInt, month],
-      ["year", sql.SmallInt, year],
-    ]
+    `SELECT
+       c.CategoryName category,
+       b.BudgetAmount budget,
+       b.BudgetMonth month,
+       b.BudgetYear year,
+       COALESCE((
+         SELECT SUM(e.Amount)
+         FROM dbo.Expenses e
+         WHERE e.UserID = b.UserID
+           AND e.CategoryID = b.CategoryID
+           AND YEAR(e.ExpenseDate) = b.BudgetYear
+           AND MONTH(e.ExpenseDate) = b.BudgetMonth
+       ), 0) spent
+     FROM dbo.Budgets b
+     JOIN dbo.Categories c ON c.CategoryID = b.CategoryID
+     WHERE b.UserID = @uid
+       AND (
+         @gfrom IS NULL
+         OR EOMONTH(DATEFROMPARTS(b.BudgetYear, b.BudgetMonth, 1)) >= @gfrom
+       )
+       AND (
+         @gto IS NULL
+         OR DATEFROMPARTS(b.BudgetYear, b.BudgetMonth, 1) <= @gto
+       )
+       AND (
+         @gmonth IS NULL
+         OR b.BudgetMonth = @gmonth
+       )`,
+    inputs(uid, f)
   );
 }
 
 function savings(uid) {
   return query(
-    `SELECT g.Title name, g.TargetAmount target,
-            COALESCE((SELECT SUM(gc.Amount) FROM dbo.GoalContributions gc WHERE gc.GoalID=g.GoalID AND gc.UserID=g.UserID),0) saved,
-            g.GoalStatus status
-     FROM dbo.Goals g WHERE g.UserID=@uid`,
+    `SELECT
+       g.Title name,
+       g.TargetAmount target,
+       COALESCE((
+         SELECT SUM(gc.Amount)
+         FROM dbo.GoalContributions gc
+         WHERE gc.GoalID = g.GoalID
+           AND gc.UserID = g.UserID
+       ), 0) saved,
+       g.GoalStatus status
+     FROM dbo.Goals g
+     WHERE g.UserID = @uid`,
     [["uid", sql.BigInt, uid]]
   );
 }
 
-module.exports = { totals, cashFlow, categories, budgets, savings };
+module.exports = {
+  totals,
+  cashFlow,
+  categories,
+  budgets,
+  savings,
+};
