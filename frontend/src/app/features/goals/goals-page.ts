@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { PeriodService } from '../../core/period.service';
 import { Goal } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-goals-page',
@@ -13,6 +14,7 @@ import { EgpPipe } from '../../shared/money.pipe';
   templateUrl: './goals-page.html',
 })
 export class GoalsPage {
+  private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
   periodService = inject(PeriodService);
@@ -44,7 +46,7 @@ export class GoalsPage {
   }
 
   load() {
-    this.api.goals().subscribe({
+    this.api.goals().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (g) => {
         this.goals = g;
         this.loading = false;
@@ -78,7 +80,7 @@ export class GoalsPage {
       return;
     }
     this.busy = true;
-    this.api.saveGoal(this.form.getRawValue(), this.editing?.id).subscribe({
+    this.api.saveGoal(this.form.getRawValue(), this.editing?.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.modal = false;
@@ -91,13 +93,9 @@ export class GoalsPage {
     });
   }
 
-  archive(g: Goal) {
-    this.api.saveGoal({ name: g.name, target: g.target, deadline: g.deadline, status: 'PAUSED' }, g.id).subscribe({ next: () => this.load() });
-  }
-
   remove(id: number) {
     if (!confirm('Delete this goal and its contributions?')) return;
-    this.api.deleteRecord('goals', id).subscribe({ next: () => this.load() });
+    this.api.deleteRecord('goals', id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: () => this.load() });
   }
 
   openContribute(g: Goal) {
@@ -109,7 +107,7 @@ export class GoalsPage {
   saveContribute() {
     if (!this.active || this.contrib.invalid) return;
     this.busy = true;
-    this.api.contribute(this.active.id, this.contrib.getRawValue()).subscribe({
+    this.api.contribute(this.active.id, this.contrib.getRawValue()).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.contributeOpen = false;
@@ -124,7 +122,7 @@ export class GoalsPage {
 
   showHistory(g: Goal) {
     this.active = g;
-    this.api.contributions(g.id, this.periodService.params()).subscribe({
+    this.api.contributions(g.id, {}).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (rows) => {
         this.history = rows;
         this.historyOpen = true;

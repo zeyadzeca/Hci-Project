@@ -72,3 +72,8 @@
 .recurring-grid { grid-template-columns: 2fr 1.2fr 1fr 1fr 200px; }
 
 .modal-card .alert-error { margin: 0; }
+/* Keep all expense actions visible without clipping the final action. */
+.expense-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.expense-actions button { white-space:nowrap; }
+.add-recurring-btn { border-color:#cbd8ff; color:#2855bd; }
+.recurring-badge { display:inline-flex; align-items:center; padding:7px 9px; border-radius:8px; background:#e8f7ef; color:#21845b; font-size:12px; font-weight:600; white-space:nowrap; }

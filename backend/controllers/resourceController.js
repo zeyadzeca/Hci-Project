@@ -70,10 +70,6 @@ const schedule = {
   history: asyncRoute(async (req, res) => res.json(await recurring.history())),
   setActive: asyncRoute(async (req, res) => res.json(await recurring.setActive(userId(req), req.params.kind, req.params.id, req.body?.active))),
   update: asyncRoute(async (req, res) => res.json(await recurring.update(userId(req), req.params.kind, req.params.id, req.body || {}))),
-  remove: asyncRoute(async (req, res) => {
-    await recurring.remove(userId(req), req.params.kind, req.params.id);
-    res.status(204).end();
-  }),
 };
 
 module.exports = { goal, report, setting, notification, schedule };

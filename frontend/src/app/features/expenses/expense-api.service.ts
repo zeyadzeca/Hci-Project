@@ -66,13 +66,13 @@ export class ExpenseApiService {
   schedules() {
     return this.http.get<RecurringSchedule[]>(`${this.base}/recurring`);
   }
+  addToRecurring(id: number, body: { frequency: string; endDate?: string | null }) {
+    return this.http.post(`${this.base}/expenses/${id}/recurring`, body);
+  }
   updateSchedule(id: number, body: ScheduleUpdate) {
     return this.http.put(`${this.base}/recurring/expenses/${id}`, body);
   }
   setScheduleActive(id: number, active: boolean) {
     return this.http.patch(`${this.base}/recurring/expenses/${id}`, { active });
-  }
-  archiveSchedule(id: number) {
-    return this.http.delete(`${this.base}/recurring/expenses/${id}`);
   }
 }

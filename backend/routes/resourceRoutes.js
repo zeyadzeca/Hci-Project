@@ -48,6 +48,5 @@ module.exports = {
     r.get("/", schedule.list);
     r.put("/:kind/:id", schedule.update);
     r.patch("/:kind/:id", schedule.setActive);
-    r.delete("/:kind/:id", schedule.remove);
   }),
 };

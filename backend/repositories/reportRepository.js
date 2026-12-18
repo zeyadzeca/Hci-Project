@@ -25,17 +25,17 @@ function totals(uid, f) {
 
 function cashFlow(uid, year) {
   return query(
-    `SELECT y year, m month,
-            COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND YEAR(IncomeDate)=y.year AND MONTH(IncomeDate)=m.month),0) income,
-            COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND YEAR(ExpenseDate)=y.year AND MONTH(ExpenseDate)=m.month),0) expenses
-     FROM (SELECT DISTINCT YEAR(d) y FROM (
-             SELECT IncomeDate d FROM dbo.Income WHERE UserID=@uid
-             UNION ALL SELECT ExpenseDate FROM dbo.Expenses WHERE UserID=@uid
-           ) dates) y
+    `SELECT years.[year] AS year, m.month AS month,
+            COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND YEAR(IncomeDate)=years.[year] AND MONTH(IncomeDate)=m.month),0) income,
+            COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND YEAR(ExpenseDate)=years.[year] AND MONTH(ExpenseDate)=m.month),0) expenses
+     FROM (SELECT DISTINCT YEAR(d) AS [year] FROM (
+             SELECT IncomeDate AS d FROM dbo.Income WHERE UserID=@uid
+             UNION ALL SELECT ExpenseDate AS d FROM dbo.Expenses WHERE UserID=@uid
+           ) dates) years
      CROSS JOIN (SELECT 1 month UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6
                  UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12) m
-     WHERE (@year IS NULL OR y.year=@year)
-     ORDER BY y.year, m.month`,
+     WHERE (@year IS NULL OR years.[year]=@year)
+     ORDER BY years.[year], m.month`,
     [
       ["uid", sql.BigInt, uid],
       ["year", sql.SmallInt, year],

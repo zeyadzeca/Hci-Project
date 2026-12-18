@@ -49,11 +49,11 @@ export class ApiService {
   recurring(q: Record<string, string | number | undefined> = {}) {
     return this.http.get<RecurringSchedule[]>(`${this.base}/recurring`, { params: this.params(q) });
   }
+  addIncomeToRecurring(id: number, body: { frequency: string; endDate?: string | null }) {
+    return this.http.post(`${this.base}/income/${id}/recurring`, body);
+  }
   setRecurringActive(schedule: RecurringSchedule, active: boolean) {
     return this.http.patch(`${this.base}/recurring/${schedule.kind}/${schedule.id}`, { active });
-  }
-  archiveRecurring(schedule: RecurringSchedule) {
-    return this.http.delete(`${this.base}/recurring/${schedule.kind}/${schedule.id}`);
   }
   updateRecurring(schedule: RecurringSchedule, body: { name: string; amount: number; frequency: string; nextOccurrence: string; endDate?: string | null }) {
     return this.http.put(`${this.base}/recurring/${schedule.kind}/${schedule.id}`, body);

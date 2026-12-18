@@ -6,9 +6,7 @@
     </div>
     <button class="primary-btn" (click)="open()">＋ Add {{ title.toLowerCase().slice(0, -1) }}</button>
   </div>
-  <p class="period-note">Reporting period: <b>{{ periodService.label() }}</b>
-    @if (customRange) { <span class="warn">· custom date range overrides the global period</span> <button type="button" class="text-btn" (click)="useGlobalPeriod()">Use global period</button> }
-  </p>
+  <p class="period-note">Showing the latest records across all dates.</p>
   @if (error) { <div class="alert-error">{{ error }} <button type="button" (click)="load()">Retry</button> <button type="button" (click)="error=''">×</button></div> }
   <form class="table-tools" [formGroup]="filters" (submit)="$event.preventDefault(); page=1; load()">
     <input formControlName="search" placeholder="Search by name or category…" />
@@ -21,8 +19,9 @@
     <select formControlName="sort" aria-label="Sort by"><option value="date">Date</option><option value="amount">Amount</option><option value="name">Name</option></select>
     <select formControlName="direction" aria-label="Sort direction"><option value="DESC">Descending</option><option value="ASC">Ascending</option></select>
     <button class="outline-btn" type="submit">Filter</button>
+    @if (hasFilters) { <button class="outline-btn" type="button" (click)="clearFilters()">Clear</button> }
   </form>
-  <section class="panel data-table">
+  <section class="panel data-table records-table">
     <div class="table-head"><span>Transaction</span><span>Category</span><span>Date</span><span>Amount</span><span>Actions</span></div>
     @if (loading) { <div class="loading-panel">Loading {{ title.toLowerCase() }}…</div> }
     @for (e of items; track e.id) {
@@ -31,7 +30,7 @@
         <span>{{ e.category }}</span>
         <span>{{ e.date | date:'mediumDate' }}</span>
         <strong [class.positive]="kind==='income'" [class.negative]="kind==='expenses'">{{ kind==='income' ? '+' : '−' }}{{ e.amount | egp }}</strong>
-        <div class="row-actions"><button (click)="open(e)">Edit</button><button (click)="remove(e.id)">Delete</button></div>
+        <div class="row-actions income-row-actions"><button (click)="open(e)">Edit</button><button (click)="remove(e.id)">Delete</button>@if (kind === 'income' && !e.recurring) { <button class="add-recurring-btn" type="button" (click)="addToRecurring(e)">Add to recurring</button> } @else if (kind === 'income' && e.recurring) { <span class="recurring-badge">✓ Recurring</span> }</div>
       </div>
     } @empty {
       @if (!loading) { <div class="empty-state">No records found. Add your first {{ title.toLowerCase() }} record.</div> }
@@ -77,3 +76,32 @@
   </div>
 }
 @if (toast) { <div class="toast">✓ {{ toast }}</div> }
+
+@if (recurringModal && recurringTarget) {
+  <div class="modal-backdrop" (click)="recurringModal=false">
+    <section class="modal-card" (click)="$event.stopPropagation()">
+      <div class="panel-head">
+        <div><h3>Add income to recurring</h3><p>{{ recurringTarget.name }} · {{ recurringTarget.amount | egp }}</p></div>
+        <button class="close-btn" type="button" (click)="recurringModal=false">×</button>
+      </div>
+      @if (recurringError) { <div class="alert-error">{{ recurringError }}</div> }
+      <form [formGroup]="recurringForm">
+        <label>Frequency
+          <select formControlName="frequency">
+            <option value="DAILY">Daily</option>
+            <option value="WEEKLY">Weekly</option>
+            <option value="MONTHLY">Monthly</option>
+            <option value="YEARLY">Yearly</option>
+          </select>
+        </label>
+        <label>End date (optional)
+          <input type="date" formControlName="endDate" [min]="recurringTarget.date" />
+        </label>
+      </form>
+      <div class="modal-actions">
+        <button class="outline-btn" type="button" (click)="recurringModal=false">Cancel</button>
+        <button class="primary-btn" type="button" (click)="saveRecurring()" [disabled]="recurringBusy">{{ recurringBusy ? 'Saving…' : 'Add schedule' }}</button>
+      </div>
+    </section>
+  </div>
+}

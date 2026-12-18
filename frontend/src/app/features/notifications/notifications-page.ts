@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { ApiService } from '../../core/api.service';
 import { NotificationItem } from '../../core/models';
@@ -11,10 +12,13 @@ import { NotificationItem } from '../../core/models';
 })
 export class NotificationsPage {
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   items: NotificationItem[] = [];
   error = '';
   loading = true;
   toast = '';
+
+  get hasUnread(): boolean { return this.items.some((n) => !n.isRead); }
 
   constructor() {
     this.load();
@@ -23,9 +27,9 @@ export class NotificationsPage {
   load() {
     this.loading = true;
     this.error = '';
-    this.api.notifications().subscribe({
+    this.api.notifications().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (r) => {
-        this.items = r.items;
+        this.items = Array.isArray(r.items) ? r.items : [];
         this.loading = false;
       },
       error: (e) => {
@@ -37,14 +41,28 @@ export class NotificationsPage {
 
   mark(n: NotificationItem) {
     if (n.isRead) return;
-    this.api.markRead(n.id).subscribe({ next: () => (n.isRead = true) });
+    this.api.markRead(n.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
+      next: () => { n.isRead = true; window.dispatchEvent(new Event('finora:notifications-changed')); },
+      error: (e) => { this.error = e.error?.message || 'Could not mark notification as read.'; },
+    });
   }
 
   markAll() {
-    this.api.markAll().subscribe({ next: () => this.items.forEach((n) => (n.isRead = true)) });
+    this.error = '';
+    this.api.markAll().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
+      next: () => {
+        this.items = this.items.map((n) => ({ ...n, isRead: true }));
+        window.dispatchEvent(new Event('finora:notifications-changed'));
+        this.toast = 'All notifications marked as read';
+      },
+      error: (e) => { this.error = e.error?.message || 'Could not mark all notifications as read.'; },
+    });
   }
 
   remove(id: number) {
-    this.api.deleteNotification(id).subscribe({ next: () => this.load() });
+    this.api.deleteNotification(id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
+      next: () => { window.dispatchEvent(new Event('finora:notifications-changed')); this.load(); },
+      error: (e) => { this.error = e.error?.message || 'Could not delete notification.'; },
+    });
   }
 }

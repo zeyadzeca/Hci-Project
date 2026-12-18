@@ -85,15 +85,6 @@ async function setActive(uid, kind, id, active) {
   return { id: Number(id), active };
 }
 
-async function remove(uid, kind, id) {
-  repo.config(kind);
-  const r = await repo.archive(kind, uid, id);
-  if (!r.rowsAffected[0]) {
-    const e = new Error("Recurring schedule not found.");
-    e.status = 404;
-    throw e;
-  }
-}
 
 async function update(uid, kind, id, body = {}) {
   repo.config(kind);
@@ -123,4 +114,4 @@ async function history() {
   }
 }
 
-module.exports = { processDue, start, list, setActive, remove, update, history };
+module.exports = { processDue, start, list, setActive, update, history };

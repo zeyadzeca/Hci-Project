@@ -1,15 +1,13 @@
-import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
-import { PeriodService } from '../../core/period.service';
 import { Budget, Category } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
 import { YearSelect } from '../../shared/year-select';
+import { finalize } from 'rxjs';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-const BUDGET_PERIOD_KEY = 'finora_budget_period';
 
 @Component({
   selector: 'app-budgets-page',
@@ -21,8 +19,8 @@ export class BudgetsPage {
   private api = inject(ApiService);
   private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
-  periodService = inject(PeriodService);
-  readonly period = this.periodService.period;
+  selectedMonth: number | null = null;
+  selectedYear: number | null = null;
   readonly monthNames = MONTH_NAMES;
   budgets: Budget[] = [];
   categories: Category[] = [];
@@ -39,37 +37,46 @@ export class BudgetsPage {
   });
 
   constructor() {
-    this.api.categories().subscribe({ next: (c) => (this.categories = c.filter((x) => x.type === 'EXPENSE')) });
-    effect(() => {
-      this.period();
-      this.load();
-    });
+    this.api.categories().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: (c) => (this.categories = c.filter((x) => x.type === 'EXPENSE')) });
+    // Start with the latest budgets across all periods; local selectors narrow the list.
+    this.load();
   }
 
   onMonth(value: number | '') {
-    this.periodService.set(value === '' ? null : Number(value), this.periodService.year);
+    this.selectedMonth = value === '' ? null : Number(value);
+    this.load();
   }
 
   onYear(value: number | null) {
-    this.periodService.set(this.periodService.month, value);
+    this.selectedYear = value;
+    this.load();
+  }
+
+  clearPeriod() {
+    this.selectedMonth = null;
+    this.selectedYear = null;
+    this.load();
+  }
+
+  get periodLabel() {
+    if (this.selectedMonth && this.selectedYear) return `${MONTH_NAMES[this.selectedMonth - 1]} ${this.selectedYear}`;
+    if (this.selectedYear) return `Year ${this.selectedYear}`;
+    if (this.selectedMonth) return `${MONTH_NAMES[this.selectedMonth - 1]} (all years)`;
+    return 'All periods · newest budgets first';
   }
 
   // Budgets are created for a concrete month+year; fall back to the current month when the global period is partial.
   get createPeriod() {
     const now = new Date();
     return {
-      month: this.periodService.month ?? now.getMonth() + 1,
-      year: this.periodService.year ?? now.getFullYear(),
+      month: this.selectedMonth ?? now.getMonth() + 1,
+      year: this.selectedYear ?? now.getFullYear(),
     };
   }
 
-
-
-
-
   load() {
     this.loading = true;
-    this.api.budgets(this.periodService.params()).subscribe({
+    this.api.budgets({ month: this.selectedMonth ?? undefined, year: this.selectedYear ?? undefined }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (b) => {
         this.budgets = b;
         this.loading = false;
@@ -117,7 +124,7 @@ progressWidth(b: Budget) {
     this.busy = true;
     this.error = '';
     const v = this.form.getRawValue();
-    this.api.saveBudget({ ...v, ...this.createPeriod }, this.editing?.id).subscribe({
+    this.api.saveBudget({ ...v, ...this.createPeriod }, this.editing?.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.modal = false;
@@ -135,7 +142,7 @@ progressWidth(b: Budget) {
   remove(id: number) {
     if (!confirm('Delete this budget?')) return;
 
-    this.api.deleteRecord('budgets', id).subscribe({
+    this.api.deleteRecord('budgets', id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => this.load(),
       error: (e) => {
         this.error = e.error?.message || 'Delete failed.';

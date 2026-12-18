@@ -1,11 +1,11 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { PeriodService } from '../../core/period.service';
 import { RecurringSchedule } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-recurring-page',
@@ -14,8 +14,8 @@ import { EgpPipe } from '../../shared/money.pipe';
   templateUrl: './recurring-page.html',
 })
 export class RecurringPage {
+  private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
-  periodService = inject(PeriodService);
   items: RecurringSchedule[] = [];
   loading = true;
   error = '';
@@ -24,16 +24,13 @@ export class RecurringPage {
   draft = { name: '', amount: 0, frequency: 'MONTHLY', nextOccurrence: '', endDate: '' };
 
   constructor() {
-    effect(() => {
-      this.periodService.period();
-      this.load();
-    });
+    this.load();
   }
 
   load() {
     this.loading = true;
     this.error = '';
-    this.api.recurring(this.periodService.params()).subscribe({
+    this.api.recurring({}).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (items) => {
         this.items = items;
         this.loading = false;
@@ -46,7 +43,7 @@ export class RecurringPage {
   }
 
   toggle(item: RecurringSchedule) {
-    this.api.setRecurringActive(item, !item.active).subscribe({
+    this.api.setRecurringActive(item, !item.active).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         item.active = !item.active;
         this.toast = item.active ? 'Schedule activated' : 'Schedule paused';
@@ -74,7 +71,7 @@ export class RecurringPage {
       frequency: this.draft.frequency,
       nextOccurrence: this.draft.nextOccurrence,
       endDate: this.draft.endDate || null,
-    }).subscribe({
+    }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.toast = 'Schedule updated';
         this.editing = null;
@@ -84,14 +81,5 @@ export class RecurringPage {
     });
   }
 
-  archive(item: RecurringSchedule) {
-    if (!confirm('Archive this schedule? Generated transactions will be preserved.')) return;
-    this.api.archiveRecurring(item).subscribe({
-      next: () => {
-        this.items = this.items.filter((x) => x !== item);
-        this.toast = 'Schedule archived';
-      },
-      error: (e) => (this.error = e.error?.message || 'Could not archive schedule.'),
-    });
-  }
+
 }
