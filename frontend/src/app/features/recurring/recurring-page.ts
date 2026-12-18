@@ -34,8 +34,7 @@ export class RecurringPage {
   load() {
     this.loading = true;
     this.error = '';
-    this.api.recurring(this.periodService.params()).subscribe({
-      next: (items) => {
+    this.api.recurring().subscribe({      next: (items) => {
         this.items = items;
         this.loading = false;
         this.cdr.markForCheck();
