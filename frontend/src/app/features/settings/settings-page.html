@@ -6,20 +6,6 @@
     <form [formGroup]="profile">
       <label>Full name<input formControlName="name" /></label>
       <label>Email address<input formControlName="email" /></label>
-      <label>Currency<select formControlName="currency" [disabled]="true"><option>EGP</option></select></label>
-      <label>Language
-        <select formControlName="language">
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
-      </label>
-      <label>Theme
-        <select formControlName="theme">
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="system">System</option>
-        </select>
-      </label>
       <label class="check-label"><input type="checkbox" formControlName="notificationsEnabled" /> Enable notifications</label>
     </form>
     <button class="primary-btn" [disabled]="busy || loading" (click)="saveProfile()">{{ busy ? 'Saving…' : 'Save changes' }}</button>

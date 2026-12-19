@@ -36,61 +36,17 @@ function totals(uid, f) {
 
 function cashFlow(uid, f) {
   return query(
-    `SELECT
-       y.[year] AS year,
-       m.month,
-       COALESCE((
-         SELECT SUM(Amount)
-         FROM dbo.Income
-         WHERE UserID = @uid
-           AND YEAR(IncomeDate) = y.[year]
-           AND MONTH(IncomeDate) = m.month
-           AND (@gfrom IS NULL OR IncomeDate >= @gfrom)
-           AND (@gto IS NULL OR IncomeDate <= @gto)
-       ), 0) income,
-       COALESCE((
-         SELECT SUM(Amount)
-         FROM dbo.Expenses
-         WHERE UserID = @uid
-           AND YEAR(ExpenseDate) = y.[year]
-           AND MONTH(ExpenseDate) = m.month
-           AND (@gfrom IS NULL OR ExpenseDate >= @gfrom)
-           AND (@gto IS NULL OR ExpenseDate <= @gto)
-       ), 0) expenses
-     FROM (
-       SELECT DISTINCT YEAR(d) AS [year]
-       FROM (
-         SELECT IncomeDate AS d
-         FROM dbo.Income
-         WHERE UserID = @uid
-           AND (@gfrom IS NULL OR IncomeDate >= @gfrom)
-           AND (@gto IS NULL OR IncomeDate <= @gto)
-
-         UNION ALL
-
-         SELECT ExpenseDate AS d
-         FROM dbo.Expenses
-         WHERE UserID = @uid
-           AND (@gfrom IS NULL OR ExpenseDate >= @gfrom)
-           AND (@gto IS NULL OR ExpenseDate <= @gto)
-       ) dates
-     ) y
-     CROSS JOIN (
-       SELECT 1 AS month UNION ALL SELECT 2 UNION ALL SELECT 3
-       UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6
-       UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-       UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12
-     ) m
-     WHERE (@year IS NULL OR y.[year] = @year)
-       AND (
-         @gfrom IS NULL
-         OR EOMONTH(DATEFROMPARTS(y.[year], m.month, 1)) >= @gfrom
-       )
-       AND (
-         @gto IS NULL
-         OR DATEFROMPARTS(y.[year], m.month, 1) <= @gto
-       )
-     ORDER BY y.[year], m.month`,
+    `SELECT years.[year] AS year, m.month AS month,
+            COALESCE((SELECT SUM(Amount) FROM dbo.Income WHERE UserID=@uid AND YEAR(IncomeDate)=years.[year] AND MONTH(IncomeDate)=m.month),0) income,
+            COALESCE((SELECT SUM(Amount) FROM dbo.Expenses WHERE UserID=@uid AND YEAR(ExpenseDate)=years.[year] AND MONTH(ExpenseDate)=m.month),0) expenses
+     FROM (SELECT DISTINCT YEAR(d) AS [year] FROM (
+             SELECT IncomeDate AS d FROM dbo.Income WHERE UserID=@uid
+             UNION ALL SELECT ExpenseDate AS d FROM dbo.Expenses WHERE UserID=@uid
+           ) dates) years
+     CROSS JOIN (SELECT 1 month UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6
+                 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12) m
+     WHERE (@year IS NULL OR years.[year]=@year)
+     ORDER BY years.[year], m.month`,
     [
       ["uid", sql.BigInt, uid],
       ["year", sql.SmallInt, f.year],

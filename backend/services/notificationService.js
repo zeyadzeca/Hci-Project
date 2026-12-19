@@ -7,8 +7,8 @@ function missing() {
 }
 
 async function list(uid) {
-  const rows = (await notes.list(uid)).recordset;
-  return { items: rows, unread: rows.filter((n) => !n.isRead).length };
+  const rows = (await notes.list(uid)).recordset.map((n) => ({ ...n, isRead: Boolean(n.isRead) }));
+  return { items: rows, unread: rows.reduce((count, n) => count + (n.isRead ? 0 : 1), 0) };
 }
 
 async function markRead(uid, id) {

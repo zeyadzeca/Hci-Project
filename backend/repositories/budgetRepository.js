@@ -10,7 +10,8 @@ function list(uid, month, year) {
      FROM dbo.Budgets b JOIN dbo.Categories c ON c.CategoryID=b.CategoryID
      WHERE b.UserID=@uid
        AND (@month IS NULL OR b.BudgetMonth=@month)
-       AND (@year IS NULL OR b.BudgetYear=@year)`,
+       AND (@year IS NULL OR b.BudgetYear=@year)
+     ORDER BY b.BudgetYear DESC, b.BudgetMonth DESC, c.CategoryName ASC`,
     [
       ["uid", sql.BigInt, uid],
       ["month", sql.TinyInt, month],

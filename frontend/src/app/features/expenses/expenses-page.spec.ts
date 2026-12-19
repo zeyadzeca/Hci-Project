@@ -29,8 +29,7 @@ describe('ExpensesPage', () => {
       deleteCategory: vi.fn(() => of({ deleted: false, archived: true })),
       updateSchedule: vi.fn(() => of({})),
       setScheduleActive: vi.fn(() => of({})),
-      archiveSchedule: vi.fn(() => of({})),
-      ...overrides,
+        ...overrides,
     };
     TestBed.configureTestingModule({ providers: [{ provide: ExpenseApiService, useValue: api }] });
     const page = TestBed.runInInjectionContext(() => new ExpensesPage());
@@ -124,7 +123,7 @@ describe('ExpensesPage', () => {
 
     page.removeCategory(categories[1]);
     expect(api.deleteCategory).toHaveBeenCalledWith(9);
-    expect(page.toast).toBe('Category archived');
+    expect(page.toast).toBe('Category deleted');
   });
 
   it('edits a recurring schedule and sends a null end date when empty', () => {

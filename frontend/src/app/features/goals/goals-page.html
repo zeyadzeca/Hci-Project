@@ -15,7 +15,6 @@
         <div class="goal-banner"><span>◎</span>
           <div class="row-actions">
             <button (click)="open(g)">Edit</button>
-            <button (click)="archive(g)">Archive</button>
             <button (click)="remove(g.id)">Delete</button>
           </div>
         </div>
@@ -66,7 +65,7 @@
 @if (historyOpen && active) {
   <div class="modal-backdrop" (click)="historyOpen=false">
     <section class="modal-card" (click)="$event.stopPropagation()">
-      <div class="panel-head"><div><h3>{{ active.name }} contributions</h3><p>Showing {{ periodService.label() }}</p></div><button class="close-btn" (click)="historyOpen=false">×</button></div>
+      <div class="panel-head"><div><h3>{{ active.name }} contributions</h3><p>All contributions · newest first</p></div><button class="close-btn" (click)="historyOpen=false">×</button></div>
       <div class="contrib-list">
         @for (h of history; track h.id) { <div>{{ h.date | date:'mediumDate' }} · {{ h.amount | egp }} <small>{{ h.note }}</small></div> }
         @if (!history.length) { <p class="empty-state">No contributions yet.</p> }

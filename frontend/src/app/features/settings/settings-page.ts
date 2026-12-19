@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { finalize, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-settings-page',
@@ -13,6 +14,7 @@ export class SettingsPage {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private fb = inject(FormBuilder);
+  private cdr = inject(ChangeDetectorRef);
   error = '';
   toast = '';
   loading = true;
@@ -21,9 +23,6 @@ export class SettingsPage {
   profile = this.fb.nonNullable.group({
     name: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    currency: ['EGP'],
-    language: ['en'],
-    theme: ['light'],
     notificationsEnabled: [true],
   });
   password = this.fb.nonNullable.group({
@@ -43,16 +42,15 @@ export class SettingsPage {
         this.profile.patchValue({
           name: p.name,
           email: p.email,
-          currency: p.currency || 'EGP',
-          language: p.language || 'en',
-          theme: p.theme || 'light',
           notificationsEnabled: !!p.notificationsEnabled,
         });
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.error = e.error?.message || 'Could not load settings.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -60,33 +58,35 @@ export class SettingsPage {
   saveProfile() {
     if (this.profile.invalid || this.busy) {
       this.profile.markAllAsTouched();
+      this.cdr.markForCheck();
       return;
     }
+
     this.busy = true;
     this.error = '';
+    this.toast = '';
     const v = this.profile.getRawValue();
-    this.api.updateProfile({ fullName: v.name, email: v.email }).subscribe({
+
+    this.api.updateProfile({ fullName: v.name, email: v.email }).pipe(
+      switchMap(() => this.api.updatePreferences({
+        currency: 'EGP',
+        language: 'en',
+        theme: 'light',
+        notificationsEnabled: v.notificationsEnabled,
+      })),
+      finalize(() => {
+        this.busy = false;
+        this.cdr.markForCheck();
+      }),
+    ).subscribe({
       next: () => {
-        this.api.updatePreferences({
-          currency: 'EGP',
-          language: v.language,
-          theme: v.theme,
-          notificationsEnabled: v.notificationsEnabled,
-        }).subscribe({
-          next: () => {
-            this.busy = false;
-            this.toast = 'Profile updated';
-            this.auth.me().subscribe();
-          },
-          error: (e) => {
-            this.busy = false;
-            this.error = e.error?.message || 'Could not update preferences.';
-          },
-        });
+        this.toast = 'Profile updated';
+        this.auth.me().subscribe();
+        this.cdr.markForCheck();
       },
       error: (e) => {
-        this.busy = false;
-        this.error = e.error?.message || 'Could not update profile.';
+        this.error = e.error?.message || 'Could not update profile settings.';
+        this.cdr.markForCheck();
       },
     });
   }

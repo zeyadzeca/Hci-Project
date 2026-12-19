@@ -1,9 +1,10 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RecordItem, RecurringSchedule } from '../../core/models';
 import { EgpPipe } from '../../shared/money.pipe';
 import { ExpenseApiService, ExpenseCategory } from './expense-api.service';
+import { finalize } from 'rxjs';
 
 type Preset = 'month' | '30days' | 'year';
 
@@ -23,6 +24,7 @@ function iso(d: Date): string {
 export class ExpensesPage implements OnInit {
   private api = inject(ExpenseApiService);
   private fb = inject(FormBuilder);
+  private cdr = inject(ChangeDetectorRef);
 
   // ----- state -----
   items: RecordItem[] = [];
@@ -40,6 +42,8 @@ export class ExpensesPage implements OnInit {
   expenseModal = false;
   categoryModal = false;
   scheduleModal = false;
+  recurringModal = false;
+  recurringTarget: RecordItem | null = null;
   editing: RecordItem | null = null;
   editingSchedule: RecurringSchedule | null = null;
   editingCategory: ExpenseCategory | null = null;
@@ -79,6 +83,8 @@ export class ExpensesPage implements OnInit {
     endDate: [''],
   });
 
+  recurringForm = this.fb.nonNullable.group({ frequency: ['MONTHLY'], endDate: [''] });
+
   ngOnInit() {
     this.loadCategories();
     this.load();
@@ -94,7 +100,7 @@ export class ExpensesPage implements OnInit {
     }
     this.loading = true;
     this.error = '';
-    this.api.list({ ...f, page: this.page, pageSize: this.pageSize }).subscribe({
+    this.api.list({ ...f, page: this.page, pageSize: this.pageSize }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (r) => {
         // If the last row of a page was deleted, step back one page.
         if (r.items.length === 0 && r.total > 0 && this.page > 1) {
@@ -174,7 +180,7 @@ export class ExpensesPage implements OnInit {
     }
     this.busy = true;
     this.modalError = '';
-    this.api.save(v, this.editing?.id).subscribe({
+    this.api.save(v, this.editing?.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.expenseModal = false;
@@ -189,9 +195,46 @@ export class ExpensesPage implements OnInit {
     });
   }
 
+  addToRecurring(item: RecordItem) {
+    this.recurringTarget = item;
+    this.recurringForm.reset({ frequency: 'MONTHLY', endDate: '' });
+    this.modalError = '';
+    this.recurringModal = true;
+  }
+
+  saveRecurring() {
+    const item = this.recurringTarget;
+    if (!item) return;
+    const value = this.recurringForm.getRawValue();
+    if (value.endDate && value.endDate < String(item.date).slice(0, 10)) {
+      this.modalError = 'End date must be on or after the expense date.';
+      return;
+    }
+    this.busy = true;
+    this.modalError = '';
+    this.api.addToRecurring(item.id, { frequency: value.frequency, endDate: value.endDate || null })
+      .pipe(finalize(() => this.cdr.markForCheck()))
+      .subscribe({
+        next: () => {
+          // Update the row immediately, then refresh from the server.
+          this.items = this.items.map((x) => x.id === item.id ? { ...x, recurring: true } : x);
+          this.recurringModal = false;
+          this.recurringTarget = null;
+          this.busy = false;
+          this.flash('Expense added to recurring');
+          this.load();
+          this.loadSchedules();
+        },
+        error: (e) => {
+          this.busy = false;
+          this.modalError = e.error?.message || 'Could not create recurring schedule.';
+        },
+      });
+  }
+
   removeExpense(item: RecordItem) {
     if (!confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
-    this.api.remove(item.id).subscribe({
+    this.api.remove(item.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.flash('Expense deleted');
         this.load();
@@ -202,7 +245,7 @@ export class ExpensesPage implements OnInit {
 
   // ===================== categories =====================
   loadCategories() {
-    this.api.categories().subscribe({
+    this.api.categories().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (c) => (this.categories = c),
       error: (e) => (this.error = e.error?.message || 'Could not load categories.'),
     });
@@ -235,7 +278,7 @@ export class ExpensesPage implements OnInit {
     const request = this.editingCategory
       ? this.api.updateCategory(this.editingCategory.id, body)
       : this.api.createCategory(body);
-    request.subscribe({
+    request.pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.flash(this.editingCategory ? 'Category updated' : 'Category added');
@@ -254,9 +297,9 @@ export class ExpensesPage implements OnInit {
   removeCategory(c: ExpenseCategory) {
     const used = c.expenseCount > 0 ? ` It is used by ${c.expenseCount} expense(s), which keep their category name.` : '';
     if (!confirm(`Delete the category "${c.name}"?${used}`)) return;
-    this.api.deleteCategory(c.id).subscribe({
+    this.api.deleteCategory(c.id).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (r) => {
-        this.flash(r.archived ? 'Category archived' : 'Category deleted');
+        this.flash('Category deleted');
         if (this.filters.controls.category.value === c.name) this.filters.patchValue({ category: '' });
         this.loadCategories();
         this.load();
@@ -267,14 +310,14 @@ export class ExpensesPage implements OnInit {
 
   // ===================== recurring schedules =====================
   loadSchedules() {
-    this.api.schedules().subscribe({
+    this.api.schedules().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (s) => (this.schedules = s.filter((x) => x.kind === 'expenses')),
       error: (e) => (this.error = e.error?.message || 'Could not load recurring expenses.'),
     });
   }
 
   toggleSchedule(s: RecurringSchedule) {
-    this.api.setScheduleActive(s.id, !s.active).subscribe({
+    this.api.setScheduleActive(s.id, !s.active).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         s.active = !s.active;
         this.flash(s.active ? 'Schedule resumed' : 'Schedule paused');
@@ -283,16 +326,6 @@ export class ExpensesPage implements OnInit {
     });
   }
 
-  archiveSchedule(s: RecurringSchedule) {
-    if (!confirm(`Stop "${s.name}"? Expenses already created are kept.`)) return;
-    this.api.archiveSchedule(s.id).subscribe({
-      next: () => {
-        this.schedules = this.schedules.filter((x) => x !== s);
-        this.flash('Schedule stopped');
-      },
-      error: (e) => (this.error = e.error?.message || 'Could not stop the schedule.'),
-    });
-  }
 
   openSchedule(s: RecurringSchedule) {
     this.editingSchedule = s;
@@ -312,7 +345,7 @@ export class ExpensesPage implements OnInit {
     const v = this.scheduleForm.getRawValue();
     this.busy = true;
     this.modalError = '';
-    this.api.updateSchedule(this.editingSchedule.id, { ...v, endDate: v.endDate || null }).subscribe({
+    this.api.updateSchedule(this.editingSchedule.id, { ...v, endDate: v.endDate || null }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.busy = false;
         this.scheduleModal = false;

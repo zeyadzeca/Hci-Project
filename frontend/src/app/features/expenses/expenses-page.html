@@ -48,7 +48,7 @@
         <span class="cat"><i class="dot" [style.background]="colorOf(e.category)"></i>{{ e.category }}</span>
         <span>{{ e.date | date:'mediumDate' }}</span>
         <strong class="negative">−{{ e.amount | egp }}</strong>
-        <div class="row-actions"><button (click)="openExpense(e)">Edit</button><button (click)="removeExpense(e)">Delete</button></div>
+        <div class="row-actions expense-actions"><button (click)="openExpense(e)">Edit</button><button (click)="removeExpense(e)">Delete</button>@if (!e.recurring) { <button class="add-recurring-btn" (click)="addToRecurring(e)">Add to recurring</button> } @else { <span class="recurring-badge">✓ Recurring</span> }</div>
       </div>
     } @empty {
       @if (!loading) {
@@ -79,7 +79,7 @@
         <div class="row-actions">
           <button (click)="openSchedule(s)">Edit</button>
           <button (click)="toggleSchedule(s)">{{ s.active ? 'Pause' : 'Resume' }}</button>
-          <button (click)="archiveSchedule(s)">Stop</button>
+          
         </div>
       </div>
     } @empty {
@@ -135,6 +135,23 @@
         <button class="outline-btn" (click)="expenseModal=false">Cancel</button>
         <button class="primary-btn" (click)="saveExpense()" [disabled]="busy">{{ busy ? 'Saving…' : 'Save' }}</button>
       </div>
+    </section>
+  </div>
+}
+
+<!-- ============ add expense to recurring ============ -->
+@if (recurringModal && recurringTarget) {
+  <div class="modal-backdrop" (click)="recurringModal=false">
+    <section class="modal-card" (click)="$event.stopPropagation()">
+      <div class="panel-head"><div><h3>Add to recurring</h3><p>{{ recurringTarget.name }} · {{ recurringTarget.amount | egp }}</p></div><button class="close-btn" type="button" (click)="recurringModal=false">×</button></div>
+      @if (modalError) { <div class="alert-error">{{ modalError }}</div> }
+      <form [formGroup]="recurringForm">
+        <label>Frequency
+          <select formControlName="frequency"><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option></select>
+        </label>
+        <label>End date (optional)<input type="date" formControlName="endDate" [min]="recurringTarget.date" /></label>
+      </form>
+      <div class="modal-actions"><button class="outline-btn" type="button" (click)="recurringModal=false">Cancel</button><button class="primary-btn" type="button" (click)="saveRecurring()" [disabled]="busy">{{ busy ? 'Saving…' : 'Add schedule' }}</button></div>
     </section>
   </div>
 }

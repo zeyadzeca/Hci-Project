@@ -126,16 +126,6 @@ function setActive(kind, uid, id, active) {
   );
 }
 
-function archive(kind, uid, id) {
-  const cfg = config(kind);
-  return query(
-    `UPDATE ${cfg.table} SET IsActive=0, UpdatedAt=SYSUTCDATETIME() WHERE ${cfg.id}=@id AND UserID=@uid`,
-    [
-      ["uid", sql.BigInt, uid],
-      ["id", sql.BigInt, id],
-    ]
-  );
-}
 
 function update(kind, uid, id, row) {
   const cfg = config(kind);
@@ -163,5 +153,5 @@ function runs() {
 }
 
 module.exports = {
-  config, startRun, finishRun, failRun, due, occurrenceExists, insertGenerated, advance, list, setActive, archive, update, runs,
+  config, startRun, finishRun, failRun, due, occurrenceExists, insertGenerated, advance, list, setActive, update, runs,
 };
